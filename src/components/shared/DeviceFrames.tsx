@@ -98,9 +98,9 @@ export function DesktopMonitorFrame({
         </div>
       </div>
 
-      {/* Realistic Brushed Stand Neck & Base */}
-      <div className="w-24 h-7 bg-gradient-to-b from-[#2b3035] to-[#c7cdd3] dark:from-[#1f2428] dark:to-[#3f464d] shadow-inner" />
-      <div className="w-56 h-2.5 rounded-full bg-gradient-to-b from-[#d5dbe0] to-[#98a1a8] dark:from-[#4a525a] dark:to-[#22272b] shadow-md" />
+      {/* Realistic Matte Black Stand Neck & Base */}
+      <div className="w-24 h-7 bg-gradient-to-b from-[#090a0b] via-[#17191c] to-[#0c0d0f] shadow-inner border-x border-white/5" />
+      <div className="w-56 h-2.5 rounded-full bg-gradient-to-b from-[#1f2226] to-[#050607] shadow-[0_6px_16px_rgba(0,0,0,0.55)] ring-1 ring-white/10" />
     </div>
   );
 }

@@ -1,4 +1,16 @@
 import { jsPDF } from 'jspdf';
+import {
+  APP_NAME,
+  APP_TAGLINE,
+  COMPANY_EMAIL,
+  COMPANY_EMAIL_HREF,
+  COMPANY_LOGO_URL,
+  COMPANY_NAME,
+  COMPANY_PHONE_DISPLAY,
+  COMPANY_PHONE_HREF,
+  COMPANY_WEBSITE_DISPLAY,
+  COMPANY_WEBSITE_URL,
+} from '../../data/branding';
 import { Order, PurchaseRecord, ShopBranch } from '../../types/cyclehub';
 
 interface ReportPayload {
@@ -8,10 +20,39 @@ interface ReportPayload {
   branches: ShopBranch[];
 }
 
-export function downloadBusinessReportPdf({ branchLabel, orders, purchases, branches }: ReportPayload) {
+function loadImageAsDataUrl(src: string): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 240;
+        canvas.height = img.naturalHeight || 80;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(null);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        resolve({
+          dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+          width: canvas.width,
+          height: canvas.height,
+        });
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+export async function downloadBusinessReportPdf({ branchLabel, orders, purchases, branches }: ReportPayload) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const fmt = (n: number) => `Rs. ${Math.round(n).toLocaleString('en-IN')}`;
+  const companyLogo = await loadImageAsDataUrl(COMPANY_LOGO_URL);
 
   const totalSales = orders.reduce((s, o) => s + o.total, 0);
   const onlineSales = orders.filter((o) => o.channel !== 'POS').reduce((s, o) => s + o.total, 0);
@@ -29,10 +70,10 @@ export function downloadBusinessReportPdf({ branchLabel, orders, purchases, bran
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
-  doc.text('VoltHub EV — Sales & Purchase Report', 40, 42);
+  doc.text(`${APP_NAME} — Sales & Purchase Report`, 40, 40);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(`Scope: ${branchLabel}   |   Generated: ${new Date().toLocaleString('en-IN')}`, 40, 62);
+  doc.text(`${APP_TAGLINE}   |   Scope: ${branchLabel}   |   Generated: ${new Date().toLocaleString('en-IN')}`, 40, 61);
 
   // KPI Summary Strip
   doc.setTextColor(20, 28, 23);
@@ -110,7 +151,7 @@ export function downloadBusinessReportPdf({ branchLabel, orders, purchases, bran
 
   doc.setFont('helvetica', 'normal');
   purchases.slice(0, 10).forEach((p) => {
-    if (y > 760) {
+    if (y > 740) {
       doc.addPage();
       y = 50;
     }
@@ -127,7 +168,7 @@ export function downloadBusinessReportPdf({ branchLabel, orders, purchases, bran
 
   // Sales Ledger
   y += 24;
-  if (y > 680) {
+  if (y > 650) {
     doc.addPage();
     y = 50;
   }
@@ -148,7 +189,7 @@ export function downloadBusinessReportPdf({ branchLabel, orders, purchases, bran
 
   doc.setFont('helvetica', 'normal');
   orders.slice(0, 14).forEach((o) => {
-    if (y > 760) {
+    if (y > 740) {
       doc.addPage();
       y = 50;
     }
@@ -163,10 +204,41 @@ export function downloadBusinessReportPdf({ branchLabel, orders, purchases, bran
     y += 21;
   });
 
-  // Footer
-  doc.setFontSize(8);
-  doc.setTextColor(120, 128, 122);
-  doc.text('VoltHub EV Retail Platform — Automated EV & Battery Warranty Management Report', 40, 810);
+  // Footer with Future Fusion Info Tech logo + clickable contact links
+  const footerLineY = 782;
+  doc.setDrawColor(215, 222, 218);
+  doc.line(40, footerLineY, pageWidth - 40, footerLineY);
 
-  doc.save(`VoltHubEV_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
+  let textStartX = 40;
+  if (companyLogo) {
+    const targetH = 26;
+    const targetW = Math.min(90, (companyLogo.width / companyLogo.height) * targetH);
+    doc.addImage(companyLogo.dataUrl, 'JPEG', 40, footerLineY + 10, targetW, targetH);
+    textStartX = 40 + targetW + 10;
+  }
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  doc.text(`Powered by ${COMPANY_NAME}`, textStartX, footerLineY + 20);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(15, 95, 60);
+  const phoneTxt = COMPANY_PHONE_DISPLAY;
+  doc.textWithLink(phoneTxt, textStartX, footerLineY + 32, { url: COMPANY_PHONE_HREF });
+  const phoneEndX = textStartX + doc.getTextWidth(phoneTxt) + 12;
+  doc.setTextColor(130, 140, 134);
+  doc.text('|', phoneEndX - 7, footerLineY + 32);
+
+  doc.setTextColor(15, 95, 60);
+  doc.textWithLink(COMPANY_EMAIL, phoneEndX, footerLineY + 32, { url: COMPANY_EMAIL_HREF });
+  const emailEndX = phoneEndX + doc.getTextWidth(COMPANY_EMAIL) + 12;
+  doc.setTextColor(130, 140, 134);
+  doc.text('|', emailEndX - 7, footerLineY + 32);
+
+  doc.setTextColor(15, 95, 60);
+  doc.textWithLink(COMPANY_WEBSITE_DISPLAY, emailEndX, footerLineY + 32, { url: COMPANY_WEBSITE_URL });
+
+  doc.save(`E-VEHICLES_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
 }

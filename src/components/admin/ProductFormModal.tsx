@@ -45,7 +45,7 @@ export function ProductFormModal({ initial, brands, branches, onClose, onSave }:
   const [branchId, setBranchId] = useState(initial?.branchId ?? branches[0]?.id ?? 'br-1');
   const [stock, setStock] = useState(String(initial ? initial.branchStock[initial.branchId] ?? 5 : 6));
   const [description, setDescription] = useState(
-    initial?.description ?? 'Factory-fresh EV inspected by VoltHub EV certified high-voltage technicians with verified warranty coverage.'
+    initial?.description ?? 'Factory-fresh EV inspected by E-VEHICLES certified high-voltage technicians with verified warranty coverage.'
   );
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>(initial?.verificationStatus ?? 'Approved');
 

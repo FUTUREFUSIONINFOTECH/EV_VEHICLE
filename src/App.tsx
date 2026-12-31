@@ -4,6 +4,7 @@ import { CycleHubProvider, useCycleHub } from './context/CycleHubContext';
 import { getTranslations } from './data/i18n';
 import { WorkspaceView } from './types/cyclehub';
 import { DesktopMonitorFrame, MobilePhoneFrame } from './components/shared/DeviceFrames';
+import { AppBrandBadge, CompanyFooter } from './components/shared/CompanyFooter';
 import { ThemePicker } from './components/shared/ThemePicker';
 import { CustomerWebsite } from './components/customer/CustomerWebsite';
 import { CustomerMobileApp } from './components/mobile/CustomerMobileApp';
@@ -28,11 +29,9 @@ function CycleHubWorkspace() {
   return (
     <div className="min-h-screen bg-[var(--ch-stage)] text-[var(--ch-text)] flex flex-col">
       {/* Studio Workspace Control Bar */}
-      <header className="sticky top-0 z-40 h-14 px-4 sm:px-6 bg-[var(--ch-surface)]/95 backdrop-blur border-b border-[var(--ch-border)] flex items-center justify-between gap-4">
-        {/* Wordmark */}
-        <div className="font-display text-lg font-bold tracking-tight text-[var(--ch-text)] whitespace-nowrap shrink-0">
-          {t.brand}
-        </div>
+      <header className="sticky top-0 z-40 h-16 px-4 sm:px-6 bg-[var(--ch-surface)]/95 backdrop-blur border-b border-[var(--ch-border)] flex items-center justify-between gap-4">
+        {/* App Logo + Wordmark */}
+        <AppBrandBadge subtitle={language === 'ta' ? 'எதிர்காலத்தை நோக்கி' : 'Towards The Future'} />
 
         {/* Interface Mode Switcher */}
         <nav className="flex items-center gap-1 p-1 rounded-xl bg-[var(--ch-surface-2)] border border-[var(--ch-border)] overflow-x-auto no-scrollbar">
@@ -76,8 +75,8 @@ function CycleHubWorkspace() {
       <main className={`flex-1 flex flex-col items-center justify-center ${expanded && view !== 'mobile' && view !== 'dual' ? 'p-2 sm:p-3' : 'px-3 sm:px-6 py-5 sm:py-7'}`}>
         {view === 'website' && (
           <DesktopMonitorFrame
-            url="https://volthubev.in"
-            label="VoltHub EV Customer Marketplace"
+            url="https://e-vehicles.in"
+            label="E-VEHICLES Customer Marketplace"
             expanded={expanded}
             onToggleExpand={() => setExpanded((v) => !v)}
           >
@@ -93,8 +92,8 @@ function CycleHubWorkspace() {
 
         {view === 'admin' && (
           <DesktopMonitorFrame
-            url="https://admin.volthubev.in"
-            label="VoltHub EV Super Admin Portal"
+            url="https://admin.e-vehicles.in"
+            label="E-VEHICLES Super Admin Portal"
             expanded={expanded}
             onToggleExpand={() => setExpanded((v) => !v)}
           >
@@ -104,8 +103,8 @@ function CycleHubWorkspace() {
 
         {view === 'seller' && (
           <DesktopMonitorFrame
-            url="https://pos.volthubev.in"
-            label="VoltHub EV Seller & POS"
+            url="https://pos.e-vehicles.in"
+            label="E-VEHICLES Branch POS"
             expanded={expanded}
             onToggleExpand={() => setExpanded((v) => !v)}
           >
@@ -117,8 +116,8 @@ function CycleHubWorkspace() {
           <div className="w-full max-w-[1220px] grid grid-cols-1 xl:grid-cols-12 gap-6 items-center justify-items-center">
             <div className="w-full xl:col-span-8">
               <DesktopMonitorFrame
-                url="https://volthubev.in"
-                label="VoltHub EV Web"
+                url="https://e-vehicles.in"
+                label="E-VEHICLES Web"
                 compact
                 expanded={false}
                 onToggleExpand={() => {
@@ -137,6 +136,9 @@ function CycleHubWorkspace() {
           </div>
         )}
       </main>
+
+      {/* Common Company Footer */}
+      <CompanyFooter className="mt-auto" />
 
       {/* Live Toast Feedback */}
       {toast && (

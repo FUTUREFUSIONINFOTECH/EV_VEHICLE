@@ -1,15 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowRightLeft,
   Barcode,
   Boxes,
   Camera,
   Check,
+  CheckCircle2,
   Clock,
   CreditCard,
+  Globe,
   KeyRound,
   LogOut,
+  Mail,
   Minus,
   PauseCircle,
+  Phone,
   Plus,
   Printer,
   RotateCcw,
@@ -18,13 +24,28 @@ import {
   ShoppingBag,
   Trash2,
   UserCircle,
+  Wallet,
   Wrench,
   X,
 } from 'lucide-react';
 import { useCycleHub } from '../../context/CycleHubContext';
+import {
+  APP_LOGO_URL,
+  APP_NAME,
+  APP_TAGLINE,
+  COMPANY_EMAIL,
+  COMPANY_EMAIL_HREF,
+  COMPANY_LOGO_URL,
+  COMPANY_NAME,
+  COMPANY_PHONE_DISPLAY,
+  COMPANY_PHONE_HREF,
+  COMPANY_WEBSITE_DISPLAY,
+  COMPANY_WEBSITE_URL,
+} from '../../data/branding';
 import { RELEASE_1_CATEGORIES } from '../../data/seedData';
 import { CycleCategory, Order, OrderStatus, Product, ServiceStatus } from '../../types/cyclehub';
 import { AvatarBadge } from '../shared/AvatarBadge';
+import { AppBrandBadge } from '../shared/CompanyFooter';
 import { SafeImage } from '../shared/SafeImage';
 import { compressImageFile, formatINR, getFinalPrice } from '../shared/format';
 
@@ -39,8 +60,11 @@ export function SellerPosPortal() {
     services,
     heldBills,
     activePosStaffId,
+    posShifts,
+    activePosShiftId,
+    branchDrawerCash,
     loginPosStaff,
-    logoutPosStaff,
+    closePosShiftAndSignOff,
     updateStaffProfile,
     adjustBranchStock,
     placeOrder,
@@ -54,11 +78,29 @@ export function SellerPosPortal() {
   // Login form state
   const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
+  const [openingCashInput, setOpeningCashInput] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Cash handover modal state
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [countedCashInput, setCountedCashInput] = useState('');
+  const [handoverNotes, setHandoverNotes] = useState('');
 
   // Active logged-in staff & branch
   const activeStaff = staff.find((s) => s.id === activePosStaffId && s.active && s.posAccess) ?? null;
   const branch = branches.find((b) => b.id === activeStaff?.branchId) ?? branches[0];
+
+  // Active shift (with safe fallback for legacy sessions saved before shift tracking)
+  const activeShift = activeStaff
+    ? posShifts.find((sh) => sh.id === activePosShiftId && sh.status === 'Open') ??
+      posShifts.find((sh) => sh.staffId === activeStaff.id && sh.branchId === branch.id && sh.status === 'Open') ??
+      null
+    : null;
+  const fallbackOpeningCash = branchDrawerCash[branch.id] ?? 0;
+  const shiftOpeningCash = activeShift ? activeShift.openingAmount : fallbackOpeningCash;
+  const shiftCashSales = activeShift ? activeShift.cashSales : 0;
+  const shiftNonCashSales = activeShift ? activeShift.nonCashSales : 0;
+  const liveDrawerCash = activeShift ? activeShift.expectedAmount : fallbackOpeningCash;
 
   // Register state
   const [tab, setTab] = useState<PosTab>('billing');
@@ -72,6 +114,7 @@ export function SellerPosPortal() {
   const [discountInput, setDiscountInput] = useState('0');
   const [payMethod, setPayMethod] = useState<'UPI' | 'Cash' | 'Online Card' | 'Split Tender'>('UPI');
   const [cashTendered, setCashTendered] = useState('');
+  const [splitCashInput, setSplitCashInput] = useState('');
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
 
   // Staff Profile Edit State
@@ -120,60 +163,86 @@ export function SellerPosPortal() {
   const total = taxable + tax;
   const changeDue = payMethod === 'Cash' && Number(cashTendered) > total ? Number(cashTendered) - total : 0;
 
+  const openHandoverModal = () => {
+    setCountedCashInput(String(liveDrawerCash));
+    setHandoverNotes('');
+    setHandoverOpen(true);
+  };
+
   // =========================================================================
-  // STAFF POS LOGIN GATE (Uses real credentials + photos from Super Admin!)
+  // STAFF POS LOGIN GATE (Uses real credentials + photos + cash handover!)
   // =========================================================================
   if (!activeStaff) {
     const eligibleStaff = staff.filter((s) => s.active && s.posAccess);
+    const matchedStaff = eligibleStaff.find((s) => s.username.toLowerCase() === username.trim().toLowerCase()) ?? null;
+    const previewBranchId = matchedStaff?.branchId ?? eligibleStaff[0]?.branchId ?? branches[0]?.id ?? 'br-1';
+    const previewBranch = branches.find((b) => b.id === previewBranchId) ?? branches[0];
+    const previousDrawerCash = branchDrawerCash[previewBranchId] ?? 0;
+    const lastClosedShift =
+      posShifts.find((sh) => sh.branchId === previewBranchId && sh.status === 'Closed') ?? null;
+
     return (
       <div className="min-h-full bg-[var(--ch-canvas)] flex items-center justify-center p-5">
         <div className="w-full max-w-3xl grid grid-cols-1 md:grid-cols-12 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] overflow-hidden shadow-xl">
           {/* Left brand panel */}
           <div className="md:col-span-5 bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] p-5 flex flex-col justify-between">
             <div>
-              <p className="font-display text-xl font-bold tracking-tight">VoltHub EV Touch POS</p>
-              <p className="text-xs opacity-85 mt-1">EV Hub Billing &amp; Service Console</p>
+              <AppBrandBadge size="lg" invertText subtitle={`Touch POS · ${APP_TAGLINE}`} />
             </div>
             <div className="my-5 space-y-2 text-xs">
               <p className="font-semibold opacity-95">Quick demo staff logins:</p>
               <div className="space-y-1.5 max-h-[260px] overflow-y-auto frame-scroll pr-1">
-                {eligibleStaff.slice(0, 6).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => {
-                      setUsername(st.username);
-                      setPin(st.pin);
-                      setLoginError(null);
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer flex items-center gap-2.5"
-                  >
-                    <AvatarBadge
-                      name={st.name}
-                      photoUrl={st.photoUrl}
-                      size="sm"
-                      className="border-white/30 bg-white/20 text-white"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-[11px] truncate">{st.name} · {st.role}</div>
-                      <div className="font-mono-num text-[10px] opacity-85 truncate">
-                        {st.username} · PIN {st.pin} · {st.branchName.split(' ')[0]}
+                {eligibleStaff.slice(0, 6).map((st) => {
+                  const stDrawer = branchDrawerCash[st.branchId] ?? 0;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setUsername(st.username);
+                        setPin(st.pin);
+                        setOpeningCashInput(String(stDrawer));
+                        setLoginError(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 ${
+                        matchedStaff?.id === st.id ? 'bg-white/30 ring-1 ring-white/50' : 'bg-white/15 hover:bg-white/25'
+                      }`}
+                    >
+                      <AvatarBadge
+                        name={st.name}
+                        photoUrl={st.photoUrl}
+                        size="sm"
+                        className="border-white/30 bg-white/20 text-white"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[11px] truncate">{st.name} · {st.role}</div>
+                        <div className="font-mono-num text-[10px] opacity-85 truncate">
+                          {st.username} · PIN {st.pin} · {st.branchName.split(' ')[0]}
+                        </div>
+                        <div className="font-mono-num text-[9.5px] opacity-90 truncate">
+                          Counter Cash: {formatINR(stDrawer)}
+                        </div>
                       </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <p className="text-[10px] opacity-80">Add staff photos & logins in Super Admin → Staff & POS Logins</p>
+            <p className="text-[10px] opacity-80">Add staff photos &amp; logins in Super Admin → Staff &amp; POS Logins</p>
           </div>
 
           {/* Right sign-in form */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const res = loginPosStaff(username, pin);
+              const parsedOpening =
+                openingCashInput.trim() === '' ? previousDrawerCash : Math.max(0, Number(openingCashInput) || 0);
+              const res = loginPosStaff(username, pin, parsedOpening);
               if (!res.ok) setLoginError(res.error ?? 'Login failed');
-              else setLoginError(null);
+              else {
+                setLoginError(null);
+                setOpeningCashInput('');
+              }
             }}
             className="md:col-span-7 p-6 md:p-7 flex flex-col justify-center space-y-4"
           >
@@ -181,8 +250,42 @@ export function SellerPosPortal() {
               <div className="w-10 h-10 rounded-xl bg-[var(--ch-accent-soft)] text-[var(--ch-accent)] flex items-center justify-center mb-3">
                 <KeyRound className="w-5 h-5" />
               </div>
-              <h1 className="font-display text-xl font-bold text-[var(--ch-text)]">Staff Sign In</h1>
-              <p className="text-xs text-[var(--ch-text-muted)] mt-1">Select a demo card on the left or enter your assigned username & PIN.</p>
+              <h1 className="font-display text-xl font-bold text-[var(--ch-text)]">Staff Sign In &amp; Open Shift</h1>
+              <p className="text-xs text-[var(--ch-text-muted)] mt-1">Verify previous counter cash and enter your opening drawer amount to begin billing.</p>
+            </div>
+
+            {/* Previous Shift Counter Cash Handover Box */}
+            <div className="rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface-2)]/70 p-3 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ch-text)]">
+                  <Wallet className="w-3.5 h-3.5 text-[var(--ch-accent)]" />
+                  Previous Counter Cash ({previewBranch?.name.split(' ')[0]})
+                </span>
+                <span className="font-mono-num text-sm font-bold text-[var(--ch-accent)]">
+                  {formatINR(previousDrawerCash)}
+                </span>
+              </div>
+              {lastClosedShift ? (
+                <p className="text-[10px] text-[var(--ch-text-muted)] leading-snug">
+                  Last closed by <strong>{lastClosedShift.staffName}</strong> ({lastClosedShift.id}) ·{' '}
+                  <span className={
+                    lastClosedShift.varianceStatus === 'Exact'
+                      ? 'text-emerald-600 font-semibold'
+                      : lastClosedShift.varianceStatus === 'Over'
+                        ? 'text-blue-600 font-semibold'
+                        : 'text-rose-600 font-semibold'
+                  }>
+                    {lastClosedShift.varianceStatus === 'Exact'
+                      ? 'Exact (சமம்)'
+                      : lastClosedShift.varianceStatus === 'Over'
+                        ? `Over (அதிகம் +${formatINR(lastClosedShift.variance ?? 0)})`
+                        : `Short (குறைவு -${formatINR(Math.abs(lastClosedShift.variance ?? 0))})`}
+                  </span>
+                  {lastClosedShift.handoverNotes ? ` · "${lastClosedShift.handoverNotes}"` : ''}
+                </p>
+              ) : (
+                <p className="text-[10px] text-[var(--ch-text-muted)]">Initial drawer float configured for this hub.</p>
+              )}
             </div>
 
             {loginError && (
@@ -192,25 +295,47 @@ export function SellerPosPortal() {
             )}
 
             <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-medium text-[var(--ch-text-muted)] block mb-1">Username</label>
-                <input
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. priya.tn"
-                  required
-                  className="w-full h-11 px-3.5 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-sm focus:outline-none focus:border-[var(--ch-accent)]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-medium text-[var(--ch-text-muted)] block mb-1">Username</label>
+                  <input
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. priya.tn"
+                    required
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-sm focus:outline-none focus:border-[var(--ch-accent)]"
+                  />
+                </div>
+                <div>
+                  <label className="font-medium text-[var(--ch-text-muted)] block mb-1">PIN Code</label>
+                  <input
+                    type="password"
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="••••"
+                    required
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-sm tracking-widest focus:outline-none focus:border-[var(--ch-accent)]"
+                  />
+                </div>
               </div>
               <div>
-                <label className="font-medium text-[var(--ch-text-muted)] block mb-1">PIN Code</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium text-[var(--ch-text-muted)]">Opening Cash in Counter (₹)</label>
+                  <button
+                    type="button"
+                    onClick={() => setOpeningCashInput(String(previousDrawerCash))}
+                    className="text-[10px] font-semibold text-[var(--ch-accent)] hover:underline cursor-pointer"
+                  >
+                    Use previous ({formatINR(previousDrawerCash)})
+                  </button>
+                </div>
                 <input
-                  type="password"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder="••••"
-                  required
-                  className="w-full h-11 px-3.5 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-sm tracking-widest focus:outline-none focus:border-[var(--ch-accent)]"
+                  type="number"
+                  min="0"
+                  value={openingCashInput}
+                  onChange={(e) => setOpeningCashInput(e.target.value)}
+                  placeholder={`Default: ${previousDrawerCash}`}
+                  className="w-full h-10 px-3.5 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-sm focus:outline-none focus:border-[var(--ch-accent)]"
                 />
               </div>
             </div>
@@ -219,7 +344,7 @@ export function SellerPosPortal() {
               type="submit"
               className="w-full h-11 rounded-xl bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] hover:bg-[var(--ch-accent-hover)] text-sm font-bold cursor-pointer transition-colors"
             >
-              Sign In to Touch POS
+              Sign In &amp; Open Shift
             </button>
           </form>
         </div>
@@ -242,6 +367,12 @@ export function SellerPosPortal() {
 
   const completeSale = () => {
     if (resolvedBill.length === 0) return;
+    const splitCash =
+      payMethod === 'Split Tender'
+        ? Math.min(total, Math.max(0, splitCashInput.trim() === '' ? Math.round(total / 2) : Number(splitCashInput) || 0))
+        : payMethod === 'Cash'
+          ? total
+          : 0;
     const order = placeOrder({
       customerName: custName.trim() || 'Walk-in Customer',
       customerPhone: custPhone.trim() || '+91 98400 00000',
@@ -252,6 +383,7 @@ export function SellerPosPortal() {
       fulfillment: 'Store Pickup',
       paymentMethod: payMethod,
       paymentStatus: 'Paid',
+      cashAmount: splitCash,
       cashierName: activeStaff.name,
       subtotal,
       discount,
@@ -275,6 +407,7 @@ export function SellerPosPortal() {
     setBillItems([]);
     setDiscountInput('0');
     setCashTendered('');
+    setSplitCashInput('');
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -331,14 +464,25 @@ export function SellerPosPortal() {
           ))}
         </nav>
 
-        <button
-          type="button"
-          onClick={logoutPosStaff}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--ch-border)] text-[11px] font-semibold hover:bg-[var(--ch-surface-2)] cursor-pointer shrink-0"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Sign Out</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold"
+            title={`Opening: ${formatINR(shiftOpeningCash)} + Cash Sales: ${formatINR(shiftCashSales)}`}
+          >
+            <Wallet className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden lg:inline">Counter:</span>
+            <span className="font-mono-num font-bold">{formatINR(liveDrawerCash)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={openHandoverModal}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-[11px] font-bold hover:bg-rose-500/15 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden md:inline">Close Shift &amp; Sign Off</span>
+            <span className="md:hidden">Sign Off</span>
+          </button>
+        </div>
       </header>
 
       {/* ================================================================= */}
@@ -605,12 +749,22 @@ export function SellerPosPortal() {
                     type="number"
                     value={cashTendered}
                     onChange={(e) => setCashTendered(e.target.value)}
-                    placeholder="Cash ₹"
+                    placeholder="Cash Tendered ₹"
                     className="h-8 px-2 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num"
+                  />
+                ) : payMethod === 'Split Tender' ? (
+                  <input
+                    type="number"
+                    min="0"
+                    max={total}
+                    value={splitCashInput}
+                    onChange={(e) => setSplitCashInput(e.target.value)}
+                    placeholder={`Cash Part ₹ (${Math.round(total / 2)})`}
+                    className="h-8 px-2 rounded-lg border border-[var(--ch-accent)] bg-[var(--ch-canvas)] font-mono-num"
                   />
                 ) : (
                   <div className="h-8 px-2 rounded-lg bg-[var(--ch-surface-2)] flex items-center justify-center text-[10px] font-semibold text-[var(--ch-text-muted)]">
-                    GST 12% incl.
+                    GST 5% incl.
                   </div>
                 )}
               </div>
@@ -626,7 +780,7 @@ export function SellerPosPortal() {
                   </div>
                 )}
                 <div className="flex justify-between text-[var(--ch-text-muted)]">
-                  <span>GST (12%)</span>
+                  <span>GST (5% EV)</span>
                   <span className="font-mono-num">{formatINR(tax)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold pt-1 border-t border-[var(--ch-border)]">
@@ -809,10 +963,10 @@ export function SellerPosPortal() {
               </div>
               <button
                 type="button"
-                onClick={logoutPosStaff}
+                onClick={openHandoverModal}
                 className="w-full mt-1 h-9 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" /> Sign Out of POS
+                <LogOut className="w-3.5 h-3.5" /> Close Shift &amp; Sign Off
               </button>
             </div>
 
@@ -868,8 +1022,10 @@ export function SellerPosPortal() {
               <button type="button" onClick={() => setReceiptOrder(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <div id="thermal-receipt-printable" className="p-4 font-mono-num text-[11px] space-y-2 leading-relaxed">
-              <div className="text-center border-b border-dashed border-slate-300 pb-2">
-                <p className="font-bold text-sm">VoltHub EV</p>
+              <div className="text-center border-b border-dashed border-slate-300 pb-2.5 flex flex-col items-center gap-1">
+                <img src={APP_LOGO_URL} alt={APP_NAME} className="w-16 h-16 object-contain" />
+                <p className="font-bold text-sm tracking-tight">{APP_NAME}</p>
+                <p className="text-[9.5px] text-slate-500">{APP_TAGLINE}</p>
                 <p className="text-[10px] text-slate-600">{branch.name} · {branch.city}</p>
                 <p className="text-[10px] text-slate-600">{receiptOrder.id} · Cashier: {activeStaff.name}</p>
               </div>
@@ -886,8 +1042,29 @@ export function SellerPosPortal() {
                 {receiptOrder.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{formatINR(receiptOrder.discount)}</span></div>}
                 <div className="flex justify-between"><span>GST (5% EV)</span><span>{formatINR(receiptOrder.tax)}</span></div>
                 <div className="flex justify-between font-bold text-xs pt-1 border-t border-slate-300"><span>TOTAL</span><span>{formatINR(receiptOrder.total)}</span></div>
+                <div className="flex justify-between text-[10px] text-slate-600 pt-0.5">
+                  <span>Payment</span>
+                  <span>{receiptOrder.paymentMethod}{receiptOrder.cashAmount ? ` (Cash ${formatINR(receiptOrder.cashAmount)})` : ''}</span>
+                </div>
               </div>
-              <p className="text-center text-[10px] text-slate-500 pt-2">Thank you for driving electric with VoltHub EV!</p>
+              <p className="text-center text-[10px] text-slate-500 pt-1">Thank you for driving electric with {APP_NAME}!</p>
+
+              {/* Clickable Company Branding on Receipt */}
+              <div className="pt-2 mt-1 border-t border-dashed border-slate-300 flex flex-col items-center text-center gap-1 font-sans">
+                <img src={COMPANY_LOGO_URL} alt={COMPANY_NAME} className="h-5 w-auto object-contain" />
+                <p className="text-[9px] font-semibold text-slate-700">Powered by {COMPANY_NAME}</p>
+                <div className="flex flex-col items-center gap-0.5 text-[9px] text-slate-600">
+                  <a href={COMPANY_PHONE_HREF} className="inline-flex items-center gap-1 hover:text-emerald-700 underline-offset-2 hover:underline">
+                    <Phone className="w-2.5 h-2.5" /> {COMPANY_PHONE_DISPLAY}
+                  </a>
+                  <a href={COMPANY_EMAIL_HREF} className="inline-flex items-center gap-1 hover:text-emerald-700 underline-offset-2 hover:underline">
+                    <Mail className="w-2.5 h-2.5" /> {COMPANY_EMAIL}
+                  </a>
+                  <a href={COMPANY_WEBSITE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-700 underline-offset-2 hover:underline">
+                    <Globe className="w-2.5 h-2.5" /> {COMPANY_WEBSITE_DISPLAY}
+                  </a>
+                </div>
+              </div>
             </div>
             <div className="p-3 border-t border-slate-200 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => window.print()} className="h-9 rounded-lg bg-slate-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
@@ -897,6 +1074,149 @@ export function SellerPosPortal() {
                 <Send className="w-3.5 h-3.5" /> WhatsApp
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cash Drawer Shift Close & Handover Modal */}
+      {handoverOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setHandoverOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-text)] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[var(--ch-border)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ArrowRightLeft className="w-4 h-4 text-[var(--ch-accent)]" />
+                <div>
+                  <h3 className="font-display text-sm font-bold">Close Shift &amp; Cash Handover</h3>
+                  <p className="text-[10px] text-[var(--ch-text-muted)]">
+                    {activeShift ? activeShift.id : 'Legacy Session'} · {activeStaff.name} · {branch.name}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setHandoverOpen(false)} className="p-1 rounded hover:bg-[var(--ch-surface-2)] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const countedNum = Math.max(0, Number(countedCashInput) || 0);
+              const variance = countedNum - liveDrawerCash;
+              const isExact = variance === 0;
+              const isOver = variance > 0;
+              return (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    closePosShiftAndSignOff({
+                      countedCash: countedNum,
+                      notes: handoverNotes.trim() || undefined,
+                    });
+                    setHandoverOpen(false);
+                    setUsername('');
+                    setPin('');
+                    setOpeningCashInput('');
+                    setHandoverNotes('');
+                  }}
+                  className="p-5 space-y-4 text-xs"
+                >
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-2.5 rounded-xl bg-[var(--ch-surface-2)] border border-[var(--ch-border)]">
+                      <p className="text-[10px] text-[var(--ch-text-muted)]">Opening Cash</p>
+                      <p className="font-mono-num text-sm font-bold mt-0.5">{formatINR(shiftOpeningCash)}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--ch-surface-2)] border border-[var(--ch-border)]">
+                      <p className="text-[10px] text-[var(--ch-text-muted)]">Cash Sales (Cash + Split)</p>
+                      <p className="font-mono-num text-sm font-bold text-emerald-600 mt-0.5">+{formatINR(shiftCashSales)}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--ch-surface-2)] border border-[var(--ch-border)]">
+                      <p className="text-[10px] text-[var(--ch-text-muted)]">Non-Cash (UPI / Card)</p>
+                      <p className="font-mono-num text-sm font-bold mt-0.5">{formatINR(shiftNonCashSales)}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--ch-accent-soft)] border border-[var(--ch-accent)]/35">
+                      <p className="text-[10px] text-[var(--ch-accent)] font-semibold">Expected Drawer Cash</p>
+                      <p className="font-mono-num text-sm font-bold text-[var(--ch-accent)] mt-0.5">{formatINR(liveDrawerCash)}</p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-[var(--ch-text)] block mb-1">
+                      Actual Counted Cash in Hand (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={countedCashInput}
+                      onChange={(e) => setCountedCashInput(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num text-base font-bold focus:outline-none focus:border-[var(--ch-accent)]"
+                    />
+                  </div>
+
+                  <div
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                      isExact
+                        ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                        : isOver
+                          ? 'bg-blue-500/10 border-blue-500/35 text-blue-700 dark:text-blue-300'
+                          : 'bg-rose-500/10 border-rose-500/35 text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-bold">
+                      {isExact ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                      )}
+                      {isExact
+                        ? 'Exact Match (சமம்)'
+                        : isOver
+                          ? 'Excess Cash (அதிகம்)'
+                          : 'Cash Short (குறைவு)'}
+                    </span>
+                    <span className="font-mono-num text-sm font-bold">
+                      {isExact ? '₹0' : `${isOver ? '+' : '-'}${formatINR(Math.abs(variance))}`}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="font-medium text-[var(--ch-text-muted)] block mb-1">
+                      Handover Notes (optional)
+                    </label>
+                    <input
+                      value={handoverNotes}
+                      onChange={(e) => setHandoverNotes(e.target.value)}
+                      placeholder="e.g. Denominations checked, handed over to next shift"
+                      className="w-full h-9 px-3 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-canvas)]"
+                    />
+                  </div>
+
+                  <p className="text-[10.5px] text-[var(--ch-text-muted)]">
+                    Counted amount (<strong>{formatINR(countedNum)}</strong>) will be carried forward as the previous counter cash for the next staff login.
+                  </p>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHandoverOpen(false)}
+                      className="h-10 px-4 rounded-xl border border-[var(--ch-border)] font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Close Shift &amp; Sign Off
+                    </button>
+                  </div>
+                </form>
+              );
+            })()}
           </div>
         </div>
       )}

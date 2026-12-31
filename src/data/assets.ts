@@ -19,12 +19,12 @@ import eulerHiloadImg from '../assets/images/ev_euler_hiload_1798703582192.jpg';
 import montraSuperAutoImg from '../assets/images/ev_montra_super_auto_1798703582379.jpg';
 
 // Four Wheelers
-import tataNexonImg from '../assets/images/ev_tata_nexon_1798703582006.jpg';
+import tataNexonImg from '../assets/images/ev_tata_nexon_real_1798719860796.jpg';
 import tataCurvvImg from '../assets/images/ev_tata_curvv_1798703581740.jpg';
 import mgWindsorImg from '../assets/images/ev_mg_windsor_1798703582463.jpg';
 import mahindraBe6Img from '../assets/images/ev_mahindra_be6_1798703601367.jpg';
 import bydAtto3Img from '../assets/images/ev_byd_atto3_1798703601396.jpg';
-import hyundaiCretaImg from '../assets/images/ev_hyundai_creta_1798703602381.jpg';
+import hyundaiCretaImg from '../assets/images/ev_hyundai_creta_real_1798719859658.jpg';
 import teslaModelYImg from '../assets/images/ev_tesla_model_y_1798703602328.jpg';
 
 // Commercial Vehicles
@@ -42,13 +42,13 @@ import godrejForkliftImg from '../assets/images/ev_godrej_forklift_1798703668714
 
 // EV Components & Accessories (unique studio photos)
 import acWallboxChargerImg from '../assets/images/ev_ac_wallbox_charger_1798703669610.jpg';
-import helmetImg from '../assets/images/cycling_helmet_1798700440101.jpg';
+import helmetImg from '../assets/images/ev_motorcycle_helmet_real_1798719861875.jpg';
 import phoneMountImg from '../assets/images/handlebar_phone_mount_1798700460266.jpg';
 import sideMirrorImg from '../assets/images/handlebar_mirror_1798700460503.jpg';
 import ledLightsImg from '../assets/images/led_safety_lights_1798700442346.jpg';
-import toolKitImg from '../assets/images/saddle_tool_bag_1798700461460.jpg';
-import tyreInflatorImg from '../assets/images/floor_track_pump_1798700442855.jpg';
-import ridingGlovesImg from '../assets/images/cycling_gloves_1798700458454.jpg';
+import toolKitImg from '../assets/images/ev_roadside_toolkit_real_1798719862248.jpg';
+import tyreInflatorImg from '../assets/images/ev_digital_inflator_real_1798719862681.jpg';
+import ridingGlovesImg from '../assets/images/ev_riding_gloves_real_1798719862190.jpg';
 import securityLockImg from '../assets/images/combo_cable_lock_1798700459393.jpg';
 
 export const STUDIO_IMAGES = {

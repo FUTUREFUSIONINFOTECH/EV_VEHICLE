@@ -5,6 +5,7 @@ import {
   Coupon,
   CycleCategory,
   Order,
+  PosShift,
   Product,
   PurchaseRecord,
   Review,
@@ -16,8 +17,8 @@ import {
 } from '../types/cyclehub';
 import { PRODUCT_IMAGES } from './assets';
 
-export const STORE_NAME = 'VoltHub EV';
-export const STORE_TAGLINE = 'Electric Vehicle Marketplace, Battery Warranty & Retail Platform';
+export const STORE_NAME = 'E-VEHICLES';
+export const STORE_TAGLINE = 'Towards The Future · Electric Vehicle Marketplace, Battery Warranty & POS';
 
 export const RELEASE_1_CATEGORIES: CycleCategory[] = [
   'Two Wheeler',
@@ -2119,6 +2120,7 @@ export const INITIAL_ORDERS: Order[] = [
     paymentMethod: 'Split Tender',
     paymentStatus: 'Paid',
     cashierName: 'Priya Dharshini',
+    cashAmount: 50000,
     subtotal: 193989,
     discount: 4000,
     tax: 9499,
@@ -2213,8 +2215,63 @@ export const INITIAL_COMPLAINTS: Complaint[] = [
   { id: 'CMP-40', subject: 'Earthing check reschedule for home wallbox', customerName: 'Deepa Natarajan', orderId: 'ORD-2039', branchName: 'T. Nagar EV Flagship Hub', category: 'Service', severity: 'Low', status: 'Resolved', createdAt: '2026-12-26 16:20' },
 ];
 
+export const INITIAL_BRANCH_DRAWER_CASH: Record<string, number> = {
+  'br-1': 15000,
+  'br-2': 8500,
+  'br-3': 12000,
+  'br-4': 6000,
+  'br-5': 18500,
+};
+
+export const INITIAL_POS_SHIFTS: PosShift[] = [
+  {
+    id: 'SHF-1002',
+    staffId: 'stf-1',
+    staffName: 'Priya Dharshini',
+    staffRole: 'Cashier',
+    branchId: 'br-1',
+    branchName: 'T. Nagar EV Flagship Hub',
+    openedAt: '2026-12-30 09:30',
+    closedAt: '2026-12-30 20:45',
+    previousDrawerAmount: 10000,
+    openingAmount: 10000,
+    cashSales: 5000,
+    nonCashSales: 149488,
+    totalBills: 3,
+    expectedAmount: 15000,
+    closingCountedAmount: 15000,
+    variance: 0,
+    varianceStatus: 'Exact',
+    handoverToNext: 15000,
+    handoverNotes: 'Balanced drawer handed over cleanly to morning shift.',
+    status: 'Closed',
+  },
+  {
+    id: 'SHF-1001',
+    staffId: 'stf-4',
+    staffName: 'Arjun Nair',
+    staffRole: 'Branch Manager',
+    branchId: 'br-3',
+    branchName: 'Coimbatore Race Course EV Hub',
+    openedAt: '2026-12-29 10:00',
+    closedAt: '2026-12-29 20:30',
+    previousDrawerAmount: 8000,
+    openingAmount: 8000,
+    cashSales: 4200,
+    nonCashSales: 136079,
+    totalBills: 2,
+    expectedAmount: 12200,
+    closingCountedAmount: 12000,
+    variance: -200,
+    varianceStatus: 'Short',
+    handoverToNext: 12000,
+    handoverNotes: '₹200 petty cash used for courier dispatch receipt.',
+    status: 'Closed',
+  },
+];
+
 export const INITIAL_AUDIT_LOGS: AuditLog[] = [
   { id: 'aud-1', actor: 'Super Admin', action: 'Updated battery warranty policy for Tata Nexon EV', target: '8 Yrs / 1,60,000 km · ≥70% SoH', timestamp: '2026-12-30 10:10' },
   { id: 'aud-2', actor: 'Super Admin', action: 'Verified 3-level EV Brand catalog (L1 → L2 → L3)', target: '7 Categories · 25 Brands · 36 Models', timestamp: '2026-12-29 18:10' },
-  { id: 'aud-3', actor: 'Cashier (Priya)', action: 'Completed POS EV + Wallbox invoice', target: 'POS-2046 · ₹1,99,488', timestamp: '2026-12-27 17:48' },
+  { id: 'aud-3', actor: 'Cashier (Priya)', action: 'Closed POS shift SHF-1002 (Exact)', target: 'Handover ₹15,000', timestamp: '2026-12-30 20:45' },
 ];

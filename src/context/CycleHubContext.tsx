@@ -11,6 +11,7 @@ import {
   Language,
   Order,
   OrderStatus,
+  PosShift,
   Product,
   PurchaseRecord,
   Review,
@@ -26,10 +27,12 @@ import {
 import {
   INITIAL_AUDIT_LOGS,
   INITIAL_BRANCHES,
+  INITIAL_BRANCH_DRAWER_CASH,
   INITIAL_BRANDS,
   INITIAL_COMPLAINTS,
   INITIAL_COUPONS,
   INITIAL_ORDERS,
+  INITIAL_POS_SHIFTS,
   INITIAL_PRODUCTS,
   INITIAL_PURCHASES,
   INITIAL_REVIEWS,
@@ -38,6 +41,7 @@ import {
   INITIAL_STOCK_MOVEMENTS,
   INITIAL_SUPPLIERS,
 } from '../data/seedData';
+import { PRODUCT_IMAGES } from '../data/assets';
 
 const STORAGE_KEY = 'volthub_ev_state_v1';
 
@@ -62,6 +66,9 @@ interface PersistedState {
   compareIds: string[];
   heldBills: HeldPosBill[];
   activePosStaffId: string | null;
+  posShifts: PosShift[];
+  activePosShiftId: string | null;
+  branchDrawerCash: Record<string, number>;
   customerProfile: CustomerProfile;
   adminProfile: AdminProfile;
 }
@@ -112,9 +119,38 @@ function getDefaults(): PersistedState {
     compareIds: ['ev-2w-1', 'ev-2w-2'],
     heldBills: [],
     activePosStaffId: null,
+    posShifts: INITIAL_POS_SHIFTS,
+    activePosShiftId: null,
+    branchDrawerCash: INITIAL_BRANCH_DRAWER_CASH,
     customerProfile: DEFAULT_CUSTOMER_PROFILE,
     adminProfile: DEFAULT_ADMIN_PROFILE,
   };
+}
+
+function isCustomImage(url?: string) {
+  return Boolean(url && (url.startsWith('data:') || url.startsWith('https://') || url.startsWith('http://')));
+}
+
+function hydrateEvImages(products: Product[], orders: Order[]) {
+  const imageMap = PRODUCT_IMAGES as Record<string, string>;
+  const freshProducts = products.map((p) => {
+    const bundled = imageMap[p.id];
+    if (!bundled) return p;
+    const customImgs = (p.images ?? []).filter(isCustomImage);
+    return {
+      ...p,
+      images: customImgs.length > 0 ? customImgs : [bundled],
+    };
+  });
+  const freshOrders = orders.map((o) => ({
+    ...o,
+    items: (o.items ?? []).map((item) => {
+      const bundled = imageMap[item.productId];
+      if (!bundled || isCustomImage(item.image)) return item;
+      return { ...item, image: bundled };
+    }),
+  }));
+  return { freshProducts, freshOrders };
 }
 
 function loadInitialState(): PersistedState {
@@ -123,13 +159,20 @@ function loadInitialState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const rawProducts = parsed.products && parsed.products.length > 0 ? parsed.products : defaults.products;
+    const rawOrders = parsed.orders && parsed.orders.length > 0 ? parsed.orders : defaults.orders;
+    const { freshProducts, freshOrders } = hydrateEvImages(rawProducts, rawOrders);
     return {
       ...defaults,
       ...parsed,
-      products: parsed.products && parsed.products.length > 0 ? parsed.products : defaults.products,
+      products: freshProducts,
+      orders: freshOrders,
       branches: parsed.branches && parsed.branches.length > 0 ? parsed.branches : defaults.branches,
       brands: parsed.brands && parsed.brands.length > 0 ? parsed.brands : defaults.brands,
       staff: parsed.staff && parsed.staff.length > 0 ? parsed.staff : defaults.staff,
+      posShifts: Array.isArray(parsed.posShifts) && parsed.posShifts.length > 0 ? parsed.posShifts : defaults.posShifts,
+      branchDrawerCash: { ...defaults.branchDrawerCash, ...(parsed.branchDrawerCash ?? {}) },
+      activePosShiftId: parsed.activePosShiftId ?? null,
       customerProfile: { ...defaults.customerProfile, ...(parsed.customerProfile ?? {}) },
       adminProfile: { ...defaults.adminProfile, ...(parsed.adminProfile ?? {}) },
     };
@@ -189,12 +232,13 @@ interface CycleHubContextValue extends PersistedState {
   addSupplier: (supplier: Omit<Supplier, 'id' | 'totalPurchased'>) => void;
   recordPurchase: (input: Omit<PurchaseRecord, 'id' | 'supplierName' | 'branchName' | 'productTitle' | 'sku' | 'taxAmount' | 'totalCost'>) => void;
 
-  // Staff & POS Login Auth
+  // Staff & POS Login Auth + Cash Drawer Shifts
   addStaff: (input: Omit<StaffMember, 'id' | 'staffCode' | 'branchName' | 'assignedJobs' | 'createdAt'>) => StaffMember;
   updateStaffCredentials: (id: string, username: string, pin: string, posAccess: boolean) => void;
   updateStaffProfile: (id: string, updates: Partial<Pick<StaffMember, 'name' | 'phone' | 'email' | 'photoUrl' | 'pin'>>) => void;
   toggleStaffActive: (id: string) => void;
-  loginPosStaff: (username: string, pin: string) => { ok: boolean; error?: string; staff?: StaffMember };
+  loginPosStaff: (username: string, pin: string, openingCash?: number) => { ok: boolean; error?: string; staff?: StaffMember; shift?: PosShift };
+  closePosShiftAndSignOff: (input: { countedCash: number; notes?: string }) => PosShift | null;
   logoutPosStaff: () => void;
 
   // Cart / Wishlist / Compare
@@ -209,6 +253,7 @@ interface CycleHubContextValue extends PersistedState {
   // Orders
   placeOrder: (order: Omit<Order, 'id' | 'createdAt'>) => Order;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  addOrderReview: (orderId: string, rating: number, feedback: string) => void;
 
   // Services
   addServiceBooking: (booking: Omit<ServiceBooking, 'id' | 'createdAt' | 'status' | 'branchName'>) => ServiceBooking;
@@ -415,7 +460,7 @@ export function CycleHubProvider({ children }: { children: React.ReactNode }) {
                   id: `brd-${Date.now()}`,
                   name: product.brand,
                   origin: 'India',
-                  tagline: 'VoltHub EV catalog brand',
+                  tagline: 'E-VEHICLES catalog brand',
                   accentColor: '#0f5f3c',
                   categories: [product.category],
                   featured: false,
@@ -647,24 +692,137 @@ export function CycleHubProvider({ children }: { children: React.ReactNode }) {
         }));
       },
 
-      loginPosStaff: (username, pin) => {
+      loginPosStaff: (username, pin, openingCash) => {
         const match = state.staff.find(
           (st) => st.username.toLowerCase() === username.trim().toLowerCase() && st.pin === pin.trim()
         );
         if (!match) return { ok: false, error: 'Invalid username or PIN. Check credentials in Super Admin → Staff.' };
         if (!match.active) return { ok: false, error: 'This staff account is currently inactive.' };
         if (!match.posAccess) return { ok: false, error: 'POS billing access is not enabled for this role.' };
+
+        const previousDrawerAmount = Math.max(0, Math.round(state.branchDrawerCash[match.branchId] ?? 0));
+        const openingAmount =
+          typeof openingCash === 'number' && !Number.isNaN(openingCash)
+            ? Math.max(0, Math.round(openingCash))
+            : previousDrawerAmount;
+
+        const newShift: PosShift = {
+          id: `SHF-${Math.floor(1100 + Math.random() * 8800)}`,
+          staffId: match.id,
+          staffName: match.name,
+          staffRole: match.role,
+          branchId: match.branchId,
+          branchName: match.branchName,
+          openedAt: nowLabel(),
+          previousDrawerAmount,
+          openingAmount,
+          cashSales: 0,
+          nonCashSales: 0,
+          totalBills: 0,
+          expectedAmount: openingAmount,
+          status: 'Open',
+        };
+
         setState((s) => ({
           ...s,
           activePosStaffId: match.id,
-          auditLogs: pushAudit(s.auditLogs, match.name, 'Signed into Branch POS', match.branchName),
+          activePosShiftId: newShift.id,
+          posShifts: [newShift, ...s.posShifts],
+          branchDrawerCash: { ...s.branchDrawerCash, [match.branchId]: openingAmount },
+          auditLogs: pushAudit(
+            s.auditLogs,
+            match.name,
+            `Opened POS shift ${newShift.id}`,
+            `${match.branchName} · Prev ₹${previousDrawerAmount.toLocaleString('en-IN')} → Start ₹${openingAmount.toLocaleString('en-IN')}`
+          ),
         }));
-        showToast(`Welcome, ${match.name} (${match.branchName})`);
-        return { ok: true, staff: match };
+        showToast(`Shift ${newShift.id} opened · Starting cash ₹${openingAmount.toLocaleString('en-IN')}`);
+        return { ok: true, staff: match, shift: newShift };
+      },
+
+      closePosShiftAndSignOff: ({ countedCash, notes }) => {
+        const cleanCounted = Math.max(0, Math.round(Number.isFinite(countedCash) ? countedCash : 0));
+        let closedShift: PosShift | null = null;
+
+        setState((s) => {
+          const staffMember = s.staff.find((st) => st.id === s.activePosStaffId) ?? null;
+          const existingShift = s.activePosShiftId
+            ? s.posShifts.find((sh) => sh.id === s.activePosShiftId) ?? null
+            : null;
+
+          // Legacy session safety: if staff was logged in without an open shift record,
+          // synthesize a shift from the branch drawer cash so Close Shift & Sign Off always works.
+          const fallbackBranchId = existingShift?.branchId ?? staffMember?.branchId ?? s.branches[0]?.id ?? 'br-1';
+          const fallbackBranchName =
+            existingShift?.branchName ??
+            staffMember?.branchName ??
+            s.branches.find((b) => b.id === fallbackBranchId)?.name ??
+            'Main Hub';
+          const baseDrawer = Math.max(0, Math.round(s.branchDrawerCash[fallbackBranchId] ?? 0));
+
+          const baseShift: PosShift = existingShift ?? {
+            id: `SHF-${Math.floor(1100 + Math.random() * 8800)}`,
+            staffId: staffMember?.id ?? 'legacy',
+            staffName: staffMember?.name ?? 'POS Staff',
+            staffRole: staffMember?.role ?? 'Cashier',
+            branchId: fallbackBranchId,
+            branchName: fallbackBranchName,
+            openedAt: nowLabel(),
+            previousDrawerAmount: baseDrawer,
+            openingAmount: baseDrawer,
+            cashSales: 0,
+            nonCashSales: 0,
+            totalBills: 0,
+            expectedAmount: baseDrawer,
+            status: 'Open',
+          };
+
+          const expectedAmount = baseShift.openingAmount + baseShift.cashSales;
+          const variance = cleanCounted - expectedAmount;
+          const varianceStatus: PosShift['varianceStatus'] =
+            variance === 0 ? 'Exact' : variance > 0 ? 'Over' : 'Short';
+
+          const completed: PosShift = {
+            ...baseShift,
+            closedAt: nowLabel(),
+            expectedAmount,
+            closingCountedAmount: cleanCounted,
+            variance,
+            varianceStatus,
+            handoverToNext: cleanCounted,
+            handoverNotes: notes?.trim() || undefined,
+            status: 'Closed',
+          };
+          closedShift = completed;
+
+          const nextShifts = existingShift
+            ? s.posShifts.map((sh) => (sh.id === existingShift.id ? completed : sh))
+            : [completed, ...s.posShifts];
+
+          const varianceLabel =
+            variance === 0 ? 'Exact' : variance > 0 ? `Over +₹${variance.toLocaleString('en-IN')}` : `Short -₹${Math.abs(variance).toLocaleString('en-IN')}`;
+
+          return {
+            ...s,
+            activePosStaffId: null,
+            activePosShiftId: null,
+            posShifts: nextShifts,
+            branchDrawerCash: { ...s.branchDrawerCash, [completed.branchId]: cleanCounted },
+            auditLogs: pushAudit(
+              s.auditLogs,
+              completed.staffName,
+              `Closed POS shift ${completed.id} (${varianceLabel})`,
+              `${completed.branchName} · Handover ₹${cleanCounted.toLocaleString('en-IN')}`
+            ),
+          };
+        });
+
+        showToast(`Shift closed & signed off · Handover ₹${cleanCounted.toLocaleString('en-IN')}`);
+        return closedShift;
       },
 
       logoutPosStaff: () => {
-        setState((s) => ({ ...s, activePosStaffId: null }));
+        setState((s) => ({ ...s, activePosStaffId: null, activePosShiftId: null }));
         showToast('Signed out of POS terminal');
       },
 
@@ -745,11 +903,45 @@ export function CycleHubProvider({ children }: { children: React.ReactNode }) {
             });
             return { ...p, branchStock: nextBs, stock: totalStockFromBranches(nextBs) };
           });
+          let nextShifts = s.posShifts;
+          let nextDrawerCash = s.branchDrawerCash;
+          if (order.channel === 'POS') {
+            const cashAdded =
+              order.paymentMethod === 'Cash'
+                ? order.total
+                : order.paymentMethod === 'Split Tender'
+                ? Math.min(order.total, Math.max(0, Math.round(order.cashAmount ?? order.total / 2)))
+                : 0;
+            const nonCashAdded = Math.max(0, order.total - cashAdded);
+
+            if (s.activePosShiftId && s.posShifts.some((sh) => sh.id === s.activePosShiftId && sh.status === 'Open')) {
+              nextShifts = s.posShifts.map((sh) => {
+                if (sh.id !== s.activePosShiftId) return sh;
+                const nextCashSales = sh.cashSales + cashAdded;
+                return {
+                  ...sh,
+                  cashSales: nextCashSales,
+                  nonCashSales: sh.nonCashSales + nonCashAdded,
+                  totalBills: sh.totalBills + 1,
+                  expectedAmount: sh.openingAmount + nextCashSales,
+                };
+              });
+            }
+            if (cashAdded > 0 && order.branchId) {
+              nextDrawerCash = {
+                ...s.branchDrawerCash,
+                [order.branchId]: Math.max(0, (s.branchDrawerCash[order.branchId] ?? 0) + cashAdded),
+              };
+            }
+          }
+
           return {
             ...s,
             products: nextProducts,
             stockMovements: [...nextMoves, ...s.stockMovements].slice(0, 100),
             orders: [order, ...s.orders],
+            posShifts: nextShifts,
+            branchDrawerCash: nextDrawerCash,
             cart: order.channel === 'POS' ? s.cart : [],
             auditLogs: pushAudit(s.auditLogs, order.cashierName ?? order.channel, `Completed ${order.channel} order`, `${order.id} · ₹${order.total.toLocaleString('en-IN')}`),
           };
@@ -765,6 +957,69 @@ export function CycleHubProvider({ children }: { children: React.ReactNode }) {
           auditLogs: pushAudit(s.auditLogs, 'Operations', `Order status -> ${status}`, orderId),
         }));
         showToast(`${orderId} updated to ${status}`);
+      },
+
+      addOrderReview: (orderId, rating, feedback) => {
+        const cleanRating = Math.min(5, Math.max(1, Math.round(rating)));
+        const cleanFeedback = feedback.trim();
+        if (!cleanFeedback) return;
+
+        setState((s) => {
+          const order = s.orders.find((o) => o.id === orderId);
+          if (!order || order.status !== 'Delivered') return s;
+          const stamp = nowLabel();
+          const firstItem = order.items[0];
+          const reviewId = `REV-ORD-${order.id}`;
+          const existingRevIdx = s.reviews.findIndex((r) => r.orderId === order.id);
+
+          const linkedReview: Review = {
+            id: existingRevIdx >= 0 ? s.reviews[existingRevIdx].id : reviewId,
+            orderId: order.id,
+            productId: firstItem?.productId,
+            productTitle: firstItem?.title ?? `Order ${order.id}`,
+            customerName: order.customerName,
+            rating: cleanRating,
+            title: `${cleanRating}★ Order Feedback (${order.id})`,
+            comment: cleanFeedback,
+            type: 'Product',
+            verifiedPurchase: true,
+            status: 'Published',
+            createdAt: stamp.slice(0, 10),
+          };
+
+          const nextReviews =
+            existingRevIdx >= 0
+              ? s.reviews.map((r, i) => (i === existingRevIdx ? linkedReview : r))
+              : [linkedReview, ...s.reviews];
+
+          const nextProducts =
+            existingRevIdx < 0 && firstItem?.productId
+              ? s.products.map((p) => {
+                  if (p.id !== firstItem.productId) return p;
+                  const count = p.reviewCount + 1;
+                  const avg = Number(((p.rating * p.reviewCount + cleanRating) / count).toFixed(1));
+                  return { ...p, rating: avg, reviewCount: count };
+                })
+              : s.products;
+
+          return {
+            ...s,
+            orders: s.orders.map((o) =>
+              o.id === orderId
+                ? { ...o, orderRating: cleanRating, orderFeedback: cleanFeedback, ratedAt: stamp }
+                : o
+            ),
+            reviews: nextReviews,
+            products: nextProducts,
+            auditLogs: pushAudit(
+              s.auditLogs,
+              order.customerName,
+              `Rated delivered order ${order.id}`,
+              `${cleanRating}★ · ${firstItem?.title ?? order.id}`
+            ),
+          };
+        });
+        showToast(`Thank you! ${cleanRating}★ feedback linked to ${orderId}`);
       },
 
       addServiceBooking: (input) => {
@@ -871,7 +1126,7 @@ export function CycleHubProvider({ children }: { children: React.ReactNode }) {
       resetDemoData: () => {
         localStorage.removeItem(STORAGE_KEY);
         setState(getDefaults());
-        showToast('VoltHub EV demo data reset to fresh defaults');
+        showToast('E-VEHICLES demo data reset to fresh defaults');
       },
     }),
     [state, toast]

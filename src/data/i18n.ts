@@ -2,7 +2,7 @@ import { Language } from '../types/cyclehub';
 
 export const TRANSLATIONS = {
   en: {
-    brand: 'VoltHub EV',
+    brand: 'E-VEHICLES',
     views: {
       website: 'Customer Web',
       mobile: 'Mobile App',
@@ -66,7 +66,7 @@ export const TRANSLATIONS = {
     },
   },
   ta: {
-    brand: 'VoltHub EV',
+    brand: 'E-VEHICLES',
     views: {
       website: 'வெப்சைட்',
       mobile: 'மொபைல் ஆப்',

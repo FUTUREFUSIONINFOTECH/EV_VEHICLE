@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bike } from 'lucide-react';
+import { Zap } from 'lucide-react';
 
 interface SafeImageProps {
   src?: string;
@@ -29,7 +29,7 @@ export function SafeImage({
         role="img"
         aria-label={alt}
       >
-        <Bike className="w-8 h-8 opacity-50" strokeWidth={1.5} />
+        <Zap className="w-8 h-8 opacity-50" strokeWidth={1.5} />
         {fallbackLabel && <span className="text-[11px] font-medium px-3 text-center truncate max-w-full">{fallbackLabel}</span>}
       </div>
     );

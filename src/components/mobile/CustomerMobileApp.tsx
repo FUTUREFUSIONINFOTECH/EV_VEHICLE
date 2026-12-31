@@ -3,6 +3,7 @@ import {
   Camera,
   Check,
   Compass,
+  Eye,
   Heart,
   Home,
   LogOut,
@@ -19,10 +20,12 @@ import {
 import { useCycleHub } from '../../context/CycleHubContext';
 import { STUDIO_IMAGES } from '../../data/assets';
 import { getTranslations } from '../../data/i18n';
-import { RELEASE_1_CATEGORIES, SERVICE_CATALOG, STORE_NAME } from '../../data/seedData';
+import { RELEASE_1_CATEGORIES, SERVICE_CATALOG } from '../../data/seedData';
 import { THEMES } from '../../data/themes';
 import { CycleCategory, Product, ServiceMode } from '../../types/cyclehub';
 import { AvatarBadge } from '../shared/AvatarBadge';
+import { AppBrandBadge, CompanyFooter } from '../shared/CompanyFooter';
+import { OrderDetailModal } from '../shared/OrderDetailModal';
 import { SafeImage } from '../shared/SafeImage';
 import { WarrantySpecCard } from '../shared/WarrantySpecCard';
 import { compressImageFile, formatINR, getFinalPrice } from '../shared/format';
@@ -52,7 +55,7 @@ export function CustomerMobileApp() {
     toggleWishlist,
     placeOrder,
     addServiceBooking,
-    addReview,
+    addOrderReview,
   } = useCycleHub();
   const t = getTranslations(language);
 
@@ -61,6 +64,8 @@ export function CustomerMobileApp() {
   const [activeCategory, setActiveCategory] = useState<CycleCategory | 'All'>('All');
   const [activeBrand, setActiveBrand] = useState<string>('All');
   const [selected, setSelected] = useState<Product | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null;
   const [orderDoneId, setOrderDoneId] = useState<string | null>(null);
 
   // Mobile Auth & Profile state
@@ -77,11 +82,6 @@ export function CustomerMobileApp() {
   const [profEmail, setProfEmail] = useState(customerProfile.email);
   const [profPhone, setProfPhone] = useState(customerProfile.phone);
   const [profAddress, setProfAddress] = useState(customerProfile.address);
-
-  // Review state inside PDP sheet
-  const [showReview, setShowReview] = useState(false);
-  const [rating, setRating] = useState(5);
-  const [reviewText, setReviewText] = useState('');
 
   // Service booking state
   const [bikeModel, setBikeModel] = useState('');
@@ -127,10 +127,8 @@ export function CustomerMobileApp() {
   return (
     <div className="h-full w-full flex flex-col bg-[var(--ch-canvas)] text-[var(--ch-text)] relative overflow-hidden">
       {/* Compact Native-Feel App Bar */}
-      <div className="h-12 px-4 bg-[var(--ch-surface)] border-b border-[var(--ch-border)] flex items-center justify-between shrink-0">
-        <div>
-          <span className="font-display text-base font-bold tracking-tight">{STORE_NAME}</span>
-        </div>
+      <div className="h-14 px-3.5 bg-[var(--ch-surface)] border-b border-[var(--ch-border)] flex items-center justify-between shrink-0">
+        <AppBrandBadge compact />
         <button
           type="button"
           onClick={() => setLanguage(language === 'en' ? 'ta' : 'en')}
@@ -146,9 +144,9 @@ export function CustomerMobileApp() {
           <div className="p-4 space-y-5">
             {/* Hero Banner */}
             <div className="relative rounded-2xl overflow-hidden h-44 border border-[var(--ch-border)]">
-              <SafeImage src={STUDIO_IMAGES.heroEv} alt="VoltHub EV Flagship" className="w-full h-full object-cover" />
+              <SafeImage src={STUDIO_IMAGES.heroEv} alt="E-VEHICLES Flagship" className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-4 flex flex-col justify-end text-white">
-                <p className="text-[10px] text-white/80">VoltHub EV · {branches.length} Experience Hubs</p>
+                <p className="text-[10px] text-white/80">E-VEHICLES · {branches.length} Experience Hubs</p>
                 <h2 className="font-display text-lg font-bold leading-tight">Full EV lineup with battery warranty.</h2>
                 <button
                   type="button"
@@ -207,7 +205,7 @@ export function CustomerMobileApp() {
                 {approved.filter((p) => p.featured || p.group === 'vehicle').slice(0, 8).map((p) => (
                   <div
                     key={p.id}
-                    onClick={() => { setSelected(p); setShowReview(false); }}
+                    onClick={() => setSelected(p)}
                     className="rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] overflow-hidden flex flex-col cursor-pointer active:scale-[0.98] transition-transform"
                   >
                     <div className="aspect-[4/3] bg-[var(--ch-surface-2)] relative">
@@ -238,6 +236,8 @@ export function CustomerMobileApp() {
                 ))}
               </div>
             </div>
+
+            <CompanyFooter compact className="rounded-2xl border border-[var(--ch-border)]" />
           </div>
         )}
 
@@ -304,7 +304,7 @@ export function CustomerMobileApp() {
 
             <div className="space-y-2.5">
               {filtered.map((p) => (
-                <div key={p.id} onClick={() => { setSelected(p); setShowReview(false); }} className="flex gap-3 p-2.5 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] cursor-pointer">
+                <div key={p.id} onClick={() => setSelected(p)} className="flex gap-3 p-2.5 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] cursor-pointer">
                   <div className="w-20 h-20 rounded-xl overflow-hidden bg-[var(--ch-surface-2)] shrink-0">
                     <SafeImage src={p.images[0]} alt={p.title} className="w-full h-full object-cover" />
                   </div>
@@ -602,12 +602,45 @@ export function CustomerMobileApp() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2">
-                  <p className="text-xs font-bold">Recent orders</p>
-                  {orders.slice(0, 4).map((o) => (
-                    <div key={o.id} className="text-xs py-1.5 border-b border-[var(--ch-border)] last:border-0 flex justify-between">
-                      <div><p className="font-mono-num font-bold">{o.id}</p><p className="text-[10px] text-[var(--ch-text-muted)]">{o.channel} · {o.status}</p></div>
-                      <span className="font-mono-num font-bold">{formatINR(o.total)}</span>
+                <div className="p-4 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold">{language === 'ta' ? 'என் ஆர்டர்கள்' : 'My Orders'}</p>
+                    <span className="text-[10px] text-[var(--ch-text-muted)]">{orders.length} total</span>
+                  </div>
+                  {orders.map((o) => (
+                    <div key={o.id} className="text-xs py-2 border-b border-[var(--ch-border)] last:border-0 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-mono-num font-bold">{o.id}</p>
+                          <p className="text-[10px] text-[var(--ch-text-muted)] truncate">{o.items[0]?.title}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span
+                              className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded ${
+                                o.status === 'Delivered'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                              }`}
+                            >
+                              {o.status}
+                            </span>
+                            {o.orderRating && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono-num font-bold text-amber-600 dark:text-amber-400">
+                                <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" />
+                                {o.orderRating}/5
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="font-mono-num font-bold shrink-0">{formatINR(o.total)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedOrderId(o.id)}
+                        className="w-full h-8 rounded-lg bg-[var(--ch-surface-2)] hover:bg-[var(--ch-accent)] hover:text-[var(--ch-accent-fg)] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{language === 'ta' ? 'View Order' : 'View Order'}</span>
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -621,11 +654,13 @@ export function CustomerMobileApp() {
                 </button>
               </>
             )}
+
+            <CompanyFooter compact className="rounded-2xl border border-[var(--ch-border)]" />
           </div>
         )}
       </div>
 
-      {/* Product Detail Bottom Sheet with Write Review */}
+      {/* Product Detail Bottom Sheet (Ratings moved exclusively to Delivered View Order) */}
       {selected && (
         <div className="absolute inset-0 z-30 bg-black/55 flex items-end" onClick={() => setSelected(null)}>
           <div className="w-full max-h-[85%] overflow-y-auto no-scrollbar rounded-t-3xl bg-[var(--ch-surface)] p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
@@ -643,40 +678,24 @@ export function CustomerMobileApp() {
             <p className="text-[11px] text-[var(--ch-text-muted)] leading-relaxed">{selected.description}</p>
             <WarrantySpecCard product={selected} compact />
 
-            {showReview ? (
-              <div className="p-3 rounded-xl bg-[var(--ch-surface-2)] space-y-2">
-                <div className="flex gap-1">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button key={n} type="button" onClick={() => setRating(n)} className="cursor-pointer">
-                      <Star className={`w-5 h-5 ${n <= rating ? 'text-amber-500 fill-amber-500' : 'text-[var(--ch-border)]'}`} />
-                    </button>
-                  ))}
-                </div>
-                <input value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="Write feedback for this product..." className="w-full h-9 px-2.5 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-surface)] text-xs" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!reviewText.trim()) return;
-                    addReview({ productId: selected.id, productTitle: selected.title, customerName: customerProfile.name || 'Rider', rating, title: `${rating}★ Mobile Review`, comment: reviewText.trim(), type: 'Product', verifiedPurchase: true });
-                    setReviewText('');
-                    setShowReview(false);
-                  }}
-                  className="w-full h-9 rounded-lg bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-xs font-semibold cursor-pointer"
-                >
-                  Submit Review
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between pt-2 border-t border-[var(--ch-border)] gap-2">
-                <span className="font-mono-num text-lg font-bold">{formatINR(getFinalPrice(selected.price, selected.discountPercent))}</span>
-                <div className="flex gap-1.5">
-                  <button type="button" onClick={() => setShowReview(true)} className="h-10 px-3 rounded-xl border border-[var(--ch-border)] text-[11px] font-semibold cursor-pointer">Review</button>
-                  <button type="button" onClick={() => { addToCart(selected.id); setSelected(null); setTab('bag'); }} className="h-10 px-4 rounded-xl bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-xs font-bold cursor-pointer">Add to Bag</button>
-                </div>
-              </div>
-            )}
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--ch-border)] gap-2">
+              <span className="font-mono-num text-lg font-bold">{formatINR(getFinalPrice(selected.price, selected.discountPercent))}</span>
+              <button type="button" onClick={() => { addToCart(selected.id); setSelected(null); setTab('bag'); }} className="h-10 px-5 rounded-xl bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-xs font-bold cursor-pointer">Add to Bag</button>
+            </div>
           </div>
         </div>
+      )}
+
+      {/* Mobile Order Detail Sheet (View Order + Delivery-Gated Rating) */}
+      {selectedOrder && (
+        <OrderDetailModal
+          order={selectedOrder}
+          products={products}
+          language={language}
+          mode="mobile"
+          onClose={() => setSelectedOrderId(null)}
+          onSubmitOrderReview={addOrderReview}
+        />
       )}
 
       {/* Fixed 5-Tab Bottom Bar */}

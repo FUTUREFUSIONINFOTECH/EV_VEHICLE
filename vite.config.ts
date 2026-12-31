@@ -9,7 +9,7 @@ export default defineConfig(() => {
   const rootDir = import.meta.dirname;
 
   return {
-    // GitHub Pages deployment
+    // Default to '/' for AI Studio; GitHub Pages workflow sets VITE_BASE_PATH=/EV_VEHICLE/
     base: process.env.VITE_BASE_PATH || '/EV_VEHICLE/',
 
     plugins: [
@@ -67,6 +67,9 @@ export default defineConfig(() => {
     },
 
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       hmr: process.env.DISABLE_HMR !== 'true',
 
       watch:

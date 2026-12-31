@@ -202,6 +202,7 @@ export interface Order {
   paymentMethod: 'UPI' | 'Online Card' | 'Cash on Delivery' | 'EMI' | 'Cash' | 'Split Tender';
   paymentStatus: 'Paid' | 'Pending COD' | 'Refunded';
   cashierName?: string;
+  cashAmount?: number;
   couponCode?: string;
   subtotal: number;
   discount: number;
@@ -210,6 +211,9 @@ export interface Order {
   total: number;
   status: OrderStatus;
   items: OrderItem[];
+  orderRating?: number;
+  orderFeedback?: string;
+  ratedAt?: string;
   createdAt: string;
 }
 
@@ -246,6 +250,7 @@ export interface ServiceBooking {
 
 export interface Review {
   id: string;
+  orderId?: string;
   productId?: string;
   productTitle: string;
   customerName: string;
@@ -347,4 +352,27 @@ export interface HeldPosBill {
   customerPhone: string;
   items: { productId: string; qty: number }[];
   heldAt: string;
+}
+
+export interface PosShift {
+  id: string;
+  staffId: string;
+  staffName: string;
+  staffRole: string;
+  branchId: string;
+  branchName: string;
+  openedAt: string;
+  closedAt?: string;
+  previousDrawerAmount: number;
+  openingAmount: number;
+  cashSales: number;
+  nonCashSales: number;
+  totalBills: number;
+  expectedAmount: number;
+  closingCountedAmount?: number;
+  variance?: number;
+  varianceStatus?: 'Exact' | 'Over' | 'Short';
+  handoverToNext?: number;
+  handoverNotes?: string;
+  status: 'Open' | 'Closed';
 }

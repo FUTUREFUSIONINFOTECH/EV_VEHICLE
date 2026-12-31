@@ -15,7 +15,6 @@ import {
   Plus,
   ReceiptIndianRupee,
   RotateCcw,
-  ShieldCheck,
   ShoppingCart,
   Star,
   Tag,
@@ -23,13 +22,16 @@ import {
   Truck,
   UserCircle,
   UserCog,
+  Wallet,
   Wrench,
 } from 'lucide-react';
 import { useCycleHub } from '../../context/CycleHubContext';
+import { APP_NAME, APP_TAGLINE } from '../../data/branding';
 import { getTranslations } from '../../data/i18n';
 import { RELEASE_1_CATEGORIES } from '../../data/seedData';
 import { OrderStatus, Product, ServiceStatus, StaffRole, CycleCategory } from '../../types/cyclehub';
 import { AvatarBadge } from '../shared/AvatarBadge';
+import { AppBrandBadge, CompanyFooter } from '../shared/CompanyFooter';
 import { SafeImage } from '../shared/SafeImage';
 import { compressImageFile, formatINR, getFinalPrice } from '../shared/format';
 import { ProductFormModal } from './ProductFormModal';
@@ -43,6 +45,7 @@ type AdminTab =
   | 'purchases'
   | 'orders'
   | 'staff'
+  | 'shifts'
   | 'services'
   | 'reviews'
   | 'reports'
@@ -61,6 +64,8 @@ export function SuperAdminPortal() {
     services,
     reviews,
     staff,
+    posShifts,
+    branchDrawerCash,
     coupons,
     complaints,
     language,
@@ -173,11 +178,8 @@ export function SuperAdminPortal() {
         <div className="w-full max-w-3xl grid grid-cols-1 md:grid-cols-12 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] overflow-hidden shadow-xl">
           <div className="md:col-span-5 bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] p-6 flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center mb-3">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <p className="font-display text-xl font-bold tracking-tight">VoltHub EV Admin</p>
-              <p className="text-xs opacity-85 mt-1">Headquarters Control Center · {branches.length} EV Hubs</p>
+              <AppBrandBadge size="lg" invertText subtitle={`Admin Console · ${APP_TAGLINE}`} />
+              <p className="text-xs opacity-85 mt-3">Headquarters Control Center · {branches.length} EV Hubs</p>
             </div>
             <div className="my-6 space-y-2 text-xs">
               <p className="font-semibold opacity-95">Demo Admin Credentials:</p>
@@ -307,6 +309,7 @@ export function SuperAdminPortal() {
     ['purchases', t.admin.purchases, Truck],
     ['orders', t.admin.orders, ShoppingCart],
     ['staff', t.admin.staff, UserCog],
+    ['shifts', 'Shifts & Cash', Wallet],
     ['services', t.admin.services, Wrench],
     ['reviews', t.admin.reviews, MessageSquareHeart],
     ['reports', t.admin.reports, BarChart3],
@@ -327,9 +330,8 @@ export function SuperAdminPortal() {
     <div className="min-h-full flex flex-col md:flex-row bg-[var(--ch-canvas)] text-[var(--ch-text)]">
       {/* Sidebar */}
       <aside className="md:w-56 shrink-0 bg-[var(--ch-surface)] border-b md:border-b-0 md:border-r border-[var(--ch-border)] flex flex-col">
-        <div className="h-14 px-4 border-b border-[var(--ch-border)] flex flex-col justify-center">
-          <span className="font-display text-sm font-bold">VoltHub EV Admin</span>
-          <span className="text-[10px] text-[var(--ch-text-muted)]">EV Marketplace · {branches.length} Hubs</span>
+        <div className="h-16 px-3.5 border-b border-[var(--ch-border)] flex items-center">
+          <AppBrandBadge compact subtitle={`Admin · ${branches.length} Hubs`} />
         </div>
         <nav className="p-2 flex md:flex-col gap-0.5 overflow-x-auto no-scrollbar flex-1">
           {navItems.map(([key, label, Icon]) => (
@@ -391,7 +393,7 @@ export function SuperAdminPortal() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface)]">
                   <div className="flex justify-between items-center mb-3">
-                    <h2 className="font-display text-sm font-bold">EV Hubs under VoltHub EV</h2>
+                    <h2 className="font-display text-sm font-bold">EV Hubs under {APP_NAME}</h2>
                     <button type="button" onClick={() => setTab('stock')} className="text-[11px] font-semibold text-[var(--ch-accent)] cursor-pointer">Manage stock →</button>
                   </div>
                   <div className="divide-y divide-[var(--ch-border)]">
@@ -418,11 +420,11 @@ export function SuperAdminPortal() {
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     {[
                       ['Create POS Staff Login', () => setTab('staff')],
+                      ['Shifts & Cash Handover', () => setTab('shifts')],
                       ['Record Supplier Purchase', () => setTab('purchases')],
                       ['Transfer Branch Stock', () => setTab('stock')],
                       ['Download PDF Report', () => setTab('reports')],
                       ['Moderate Reviews', () => setTab('reviews')],
-                      ['Assign Service Jobs', () => setTab('services')],
                     ].map(([label, fn]) => (
                       <button
                         key={label as string}
@@ -612,7 +614,7 @@ export function SuperAdminPortal() {
                   }}
                   className="p-4 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2.5 text-xs"
                 >
-                  <p className="font-display text-xs font-bold">Add EV hub under VoltHub EV</p>
+                  <p className="font-display text-xs font-bold">Add EV hub under {APP_NAME}</p>
                   <div className="flex gap-2">
                     <input value={brName} onChange={(e) => setBrName(e.target.value)} placeholder="Branch name (e.g. Velachery Hub)" className="flex-1 h-9 px-2.5 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)]" />
                     <input value={brCity} onChange={(e) => setBrCity(e.target.value)} placeholder="City" className="w-28 h-9 px-2.5 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)]" />
@@ -798,6 +800,7 @@ export function SuperAdminPortal() {
                       <th className="text-left px-3 py-2.5">Customer / Cashier</th>
                       <th className="text-left px-3 py-2.5">Branch</th>
                       <th className="text-left px-3 py-2.5">Channel</th>
+                      <th className="text-left px-3 py-2.5">Rating</th>
                       <th className="text-right px-3 py-2.5">Total</th>
                       <th className="text-left px-4 py-2.5">Status</th>
                     </tr>
@@ -809,6 +812,27 @@ export function SuperAdminPortal() {
                         <td className="px-3 py-2.5">{o.customerName}{o.cashierName ? ` · POS: ${o.cashierName}` : ''}</td>
                         <td className="px-3 py-2.5 text-[var(--ch-text-muted)]">{o.branchName}</td>
                         <td className="px-3 py-2.5 font-medium">{o.channel} · {o.paymentMethod}</td>
+                        <td className="px-3 py-2.5 max-w-[180px]">
+                          {o.orderRating ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center gap-0.5 text-amber-500 font-bold text-[11px]">
+                                {Array.from({ length: o.orderRating }).map((_, idx) => (
+                                  <Star key={idx} className="w-3 h-3 fill-amber-500" />
+                                ))}
+                                <span className="ml-1 text-[var(--ch-text)] font-mono-num">{o.orderRating}/5</span>
+                              </span>
+                              {o.orderFeedback && (
+                                <p className="text-[10px] text-[var(--ch-text-muted)] truncate" title={o.orderFeedback}>
+                                  {o.orderFeedback}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-[var(--ch-text-muted)]">
+                              {o.status === 'Delivered' ? 'Pending' : '—'}
+                            </span>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5 text-right font-mono-num font-bold">{formatINR(o.total)}</td>
                         <td className="px-4 py-2.5">
                           <select value={o.status} onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)} className="h-7 px-2 rounded border border-[var(--ch-border)] bg-[var(--ch-canvas)] text-xs">
@@ -994,6 +1018,126 @@ export function SuperAdminPortal() {
             </div>
           )}
 
+          {tab === 'shifts' && (() => {
+            const openShiftsCount = posShifts.filter((sh) => sh.status === 'Open').length;
+            const closedShifts = posShifts.filter((sh) => sh.status === 'Closed');
+            const totalCashSalesAll = posShifts.reduce((s, sh) => s + sh.cashSales, 0);
+            const netVariance = closedShifts.reduce((s, sh) => s + (sh.variance ?? 0), 0);
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  <StatCard label="Open Shifts" value={String(openShiftsCount)} note="Active POS drawers" />
+                  <StatCard label="Closed Shifts" value={String(closedShifts.length)} note="Completed handovers" />
+                  <StatCard label="Total Shift Cash Sales" value={formatINR(totalCashSalesAll)} note="Cash & Split cash portions" />
+                  <StatCard
+                    label="Net Cash Variance"
+                    value={netVariance === 0 ? '₹0' : `${netVariance > 0 ? '+' : '-'}${formatINR(Math.abs(netVariance))}`}
+                    note={netVariance === 0 ? 'Exact (சமம்)' : netVariance > 0 ? 'Over (அதிகம்)' : 'Short (குறைவு)'}
+                  />
+                </div>
+
+                {/* Live Counter Cash per Branch */}
+                <div className="p-4 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-sm font-bold flex items-center gap-1.5">
+                      <Wallet className="w-4 h-4 text-[var(--ch-accent)]" />
+                      Current Counter Cash by Hub
+                    </h2>
+                    <span className="text-[10px] text-[var(--ch-text-muted)]">Carried forward to next staff sign-in</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                    {branches.map((br) => (
+                      <div key={br.id} className="p-3 rounded-xl bg-[var(--ch-surface-2)]/70 border border-[var(--ch-border)]">
+                        <p className="text-[10px] font-semibold text-[var(--ch-text-muted)] truncate">{br.name}</p>
+                        <p className="font-mono-num text-sm font-bold text-[var(--ch-accent)] mt-0.5">
+                          {formatINR(branchDrawerCash[br.id] ?? 0)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Full Shift & Cash Handover History Table */}
+                <div className="rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface)] overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-[var(--ch-surface-2)] border-b border-[var(--ch-border)] text-[var(--ch-text-muted)]">
+                      <tr>
+                        <th className="text-left px-4 py-2.5">Shift ID</th>
+                        <th className="text-left px-3 py-2.5">Staff &amp; Branch</th>
+                        <th className="text-left px-3 py-2.5">Opened / Closed</th>
+                        <th className="text-right px-3 py-2.5">Prev Drawer</th>
+                        <th className="text-right px-3 py-2.5">Opening</th>
+                        <th className="text-right px-3 py-2.5">Cash Sales</th>
+                        <th className="text-right px-3 py-2.5">Expected</th>
+                        <th className="text-right px-3 py-2.5">Counted</th>
+                        <th className="text-left px-3 py-2.5">Variance</th>
+                        <th className="text-left px-3 py-2.5">Notes</th>
+                        <th className="text-left px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--ch-border)]">
+                      {posShifts.map((sh) => (
+                        <tr key={sh.id} className="hover:bg-[var(--ch-surface-2)]/30">
+                          <td className="px-4 py-2.5 font-mono-num font-bold whitespace-nowrap">{sh.id}</td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            <p className="font-semibold">{sh.staffName}</p>
+                            <p className="text-[10px] text-[var(--ch-text-muted)]">{sh.staffRole} · {sh.branchName.split(' ')[0]}</p>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono-num text-[10px] text-[var(--ch-text-muted)] whitespace-nowrap">
+                            <p>In: {sh.openedAt}</p>
+                            <p>Out: {sh.closedAt ?? 'Active'}</p>
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-mono-num text-[var(--ch-text-muted)] whitespace-nowrap">{formatINR(sh.previousDrawerAmount)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono-num font-semibold whitespace-nowrap">{formatINR(sh.openingAmount)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono-num text-emerald-600 font-semibold whitespace-nowrap">+{formatINR(sh.cashSales)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono-num font-bold whitespace-nowrap">{formatINR(sh.expectedAmount)}</td>
+                          <td className="px-3 py-2.5 text-right font-mono-num font-bold whitespace-nowrap">
+                            {sh.closingCountedAmount !== undefined ? formatINR(sh.closingCountedAmount) : '—'}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            {sh.varianceStatus ? (
+                              <span
+                                className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  sh.varianceStatus === 'Exact'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : sh.varianceStatus === 'Over'
+                                      ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {sh.varianceStatus === 'Exact'
+                                  ? 'Exact (சமம்)'
+                                  : sh.varianceStatus === 'Over'
+                                    ? `Over (அதிகம் +${formatINR(sh.variance ?? 0)})`
+                                    : `Short (குறைவு -${formatINR(Math.abs(sh.variance ?? 0))})`}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-[var(--ch-text-muted)]">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 text-[10px] text-[var(--ch-text-muted)] max-w-[160px] truncate" title={sh.handoverNotes}>
+                            {sh.handoverNotes || '—'}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
+                                sh.status === 'Open'
+                                  ? 'bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                                  : 'bg-[var(--ch-surface-2)] text-[var(--ch-text-muted)]'
+                              }`}
+                            >
+                              {sh.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
+
           {tab === 'services' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1063,11 +1207,16 @@ export function SuperAdminPortal() {
               {reviews.map((rev) => (
                 <div key={rev.id} className="p-4 rounded-xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex text-amber-500">
                         {Array.from({ length: rev.rating }).map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />)}
                       </span>
                       <span className="font-bold">{rev.title}</span>
+                      {rev.orderId && (
+                        <span className="px-2 py-0.5 rounded bg-[var(--ch-accent-soft)] text-[var(--ch-accent)] border border-[var(--ch-accent)]/30 font-mono-num text-[10px] font-bold">
+                          Order #{rev.orderId}
+                        </span>
+                      )}
                       <span className="text-[var(--ch-text-muted)]">· {rev.customerName} ({rev.type})</span>
                     </div>
                     <div className="flex gap-1.5">
@@ -1076,7 +1225,10 @@ export function SuperAdminPortal() {
                     </div>
                   </div>
                   <p className="text-[var(--ch-text-muted)]">{rev.comment}</p>
-                  <p className="text-[10px] text-[var(--ch-accent)]">Product/Service: {rev.productTitle} · {rev.createdAt}</p>
+                  <p className="text-[10px] text-[var(--ch-accent)]">
+                    Product/Service: {rev.productTitle}
+                    {rev.orderId ? ` · Linked Order: ${rev.orderId}` : ''} · {rev.createdAt}
+                  </p>
                   {rev.adminReply && <p className="p-2 rounded-lg bg-[var(--ch-surface-2)] text-[11px]"><strong>Admin Reply:</strong> {rev.adminReply}</p>}
                   <div className="flex gap-2 pt-1">
                     <input
@@ -1250,6 +1402,7 @@ export function SuperAdminPortal() {
             </div>
           )}
         </main>
+        <CompanyFooter />
       </div>
 
       {modalOpen && (

@@ -3,12 +3,12 @@ import {
   ArrowRight,
   Camera,
   Check,
+  Eye,
   GitCompareArrows,
   Heart,
   LogIn,
   LogOut,
   MapPin,
-  MessageSquarePlus,
   Minus,
   Plus,
   Search,
@@ -23,10 +23,12 @@ import {
 import { useCycleHub } from '../../context/CycleHubContext';
 import { STUDIO_IMAGES } from '../../data/assets';
 import { getTranslations } from '../../data/i18n';
-import { RELEASE_1_CATEGORIES, SERVICE_CATALOG, STORE_NAME } from '../../data/seedData';
+import { RELEASE_1_CATEGORIES, SERVICE_CATALOG } from '../../data/seedData';
 import { THEMES } from '../../data/themes';
 import { CycleCategory, Order, Product, ServiceMode } from '../../types/cyclehub';
 import { AvatarBadge } from '../shared/AvatarBadge';
+import { AppBrandBadge, CompanyFooter } from '../shared/CompanyFooter';
+import { OrderDetailModal } from '../shared/OrderDetailModal';
 import { SafeImage } from '../shared/SafeImage';
 import { WarrantySpecCard } from '../shared/WarrantySpecCard';
 import { compressImageFile, formatINR, getFinalPrice } from '../shared/format';
@@ -72,7 +74,7 @@ export function CustomerWebsite() {
     clearCompare,
     placeOrder,
     addServiceBooking,
-    addReview,
+    addOrderReview,
     addComplaint,
   } = useCycleHub();
 
@@ -124,12 +126,8 @@ export function CustomerWebsite() {
   const [svcNote, setSvcNote] = useState('');
   const [svcConfirmedId, setSvcConfirmedId] = useState<string | null>(null);
 
-  // Review state
-  const [revModalOpen, setRevModalOpen] = useState(false);
-  const [revTargetProd, setRevTargetProd] = useState<Product | null>(null);
-  const [revRating, setRevRating] = useState(5);
-  const [revTitle, setRevTitle] = useState('');
-  const [revComment, setRevComment] = useState('');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null;
 
   // Support ticket state
   const [ticketSubject, setTicketSubject] = useState('');
@@ -250,30 +248,10 @@ export function CustomerWebsite() {
     setCouponInput('');
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revTitle.trim() || !revComment.trim()) return;
-    addReview({
-      productId: revTargetProd?.id,
-      productTitle: revTargetProd?.title ?? 'VoltHub EV Showroom Experience',
-      customerName: custName.trim() || 'Verified EV Owner',
-      rating: revRating,
-      title: revTitle.trim(),
-      comment: revComment.trim(),
-      type: revTargetProd ? 'Product' : 'Shop',
-      verifiedPurchase: true,
-    });
-    setRevTitle('');
-    setRevComment('');
-    setRevRating(5);
-    setRevModalOpen(false);
-    setRevTargetProd(null);
-  };
-
   return (
     <div className="min-h-full bg-[var(--ch-canvas)] text-[var(--ch-text)] flex flex-col">
       {/* Crisp 3-Zone Header */}
-      <header className="sticky top-0 z-30 h-14 px-5 md:px-8 bg-[var(--ch-surface)]/95 backdrop-blur border-b border-[var(--ch-border)] flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-30 h-16 px-5 md:px-8 bg-[var(--ch-surface)]/95 backdrop-blur border-b border-[var(--ch-border)] flex items-center justify-between gap-6">
         <button
           type="button"
           onClick={() => {
@@ -281,9 +259,9 @@ export function CustomerWebsite() {
             setCategoryFilter('All');
             setBrandFilter('All');
           }}
-          className="font-display text-lg font-bold tracking-tight text-[var(--ch-text)] whitespace-nowrap shrink-0 cursor-pointer"
+          className="cursor-pointer shrink-0"
         >
-          {STORE_NAME}
+          <AppBrandBadge compact />
         </button>
 
         <nav className="hidden md:flex items-center gap-6 text-[13px] font-medium text-[var(--ch-text-muted)]">
@@ -353,7 +331,7 @@ export function CustomerWebsite() {
           <div>
             {/* Flagship Full-Bleed Editorial Hero */}
             <section className="relative w-full h-[360px] sm:h-[400px] overflow-hidden border-b border-[var(--ch-border)]">
-              <SafeImage src={STUDIO_IMAGES.heroEv} alt="VoltHub EV Flagship Electric SUV" className="w-full h-full object-cover" />
+              <SafeImage src={STUDIO_IMAGES.heroEv} alt="E-VEHICLES Flagship Electric SUV" className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent flex items-center">
                 <div className="max-w-6xl w-full mx-auto px-6 md:px-10 text-white">
                   <p className="text-xs font-medium text-white/80 mb-2.5 tracking-wide">{t.hero.eyebrow}</p>
@@ -525,20 +503,21 @@ export function CustomerWebsite() {
               </div>
             </section>
 
-            {/* Verified Customer Reviews & Feedback */}
+            {/* Verified Customer Reviews & Feedback (Linked to Delivered Orders) */}
             <section className="max-w-6xl mx-auto px-6 md:px-10 py-6 pb-10">
-              <div className="flex items-end justify-between mb-4">
+              <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
                 <div>
                   <h2 className="font-display text-xl font-bold tracking-tight">EV owner reviews &amp; warranty feedback</h2>
-                  <p className="text-xs text-[var(--ch-text-muted)] mt-0.5">Average rating {avgRating} / 5 across {publishedReviews.length} reviews</p>
+                  <p className="text-xs text-[var(--ch-text-muted)] mt-0.5">
+                    Average rating {avgRating} / 5 across {publishedReviews.length} verified reviews · Ratings are submitted inside View Order after delivery
+                  </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setRevTargetProd(null); setRevModalOpen(true); }}
-                  className="px-3.5 py-2 rounded-lg border border-[var(--ch-accent)] text-[var(--ch-accent)] bg-[var(--ch-accent-soft)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => setActiveTab('orders')}
+                  className="text-xs font-semibold text-[var(--ch-accent)] cursor-pointer hover:underline"
                 >
-                  <MessageSquarePlus className="w-3.5 h-3.5" />
-                  <span>Write a Review</span>
+                  Go to My Orders →
                 </button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -548,7 +527,9 @@ export function CustomerWebsite() {
                       <span className="inline-flex items-center gap-0.5 text-amber-500">
                         {Array.from({ length: rev.rating }).map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />)}
                       </span>
-                      <span className="text-[10px] text-[var(--ch-text-muted)]">{rev.type} · {rev.createdAt}</span>
+                      <span className="text-[10px] text-[var(--ch-text-muted)]">
+                        {rev.orderId ? `Order ${rev.orderId}` : rev.type} · {rev.createdAt}
+                      </span>
                     </div>
                     <p className="text-xs font-bold text-[var(--ch-text)]">{rev.title}</p>
                     <p className="text-xs text-[var(--ch-text-muted)] mt-1 leading-relaxed flex-1">{rev.comment}</p>
@@ -633,7 +614,7 @@ export function CustomerWebsite() {
                 <h1 className="font-display text-2xl font-bold">
                   {activeTab === 'accessories' ? 'EV Charging & Accessories' : brandFilter !== 'All' ? `${brandFilter} EV Models` : categoryFilter !== 'All' ? categoryFilter : 'Complete EV Catalogue'}
                 </h1>
-                <p className="text-xs text-[var(--ch-text-muted)] mt-0.5">{filteredProducts.length} listings across {branches.length} VoltHub EV hubs · Full warranty included</p>
+                <p className="text-xs text-[var(--ch-text-muted)] mt-0.5">{filteredProducts.length} listings across {branches.length} E-VEHICLES hubs · Full warranty included</p>
               </div>
               {compareIds.length > 0 && (
                 <button type="button" onClick={() => setCompareOpen(true)} className="px-3.5 py-2 rounded-lg border border-[var(--ch-accent)] text-[var(--ch-accent)] bg-[var(--ch-accent-soft)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
@@ -779,7 +760,7 @@ export function CustomerWebsite() {
 
             <div className="lg:col-span-5 space-y-4">
               <div className="h-44 rounded-2xl overflow-hidden border border-[var(--ch-border)]">
-                <SafeImage src={STUDIO_IMAGES.serviceWorkshop} alt="VoltHub EV Workshop" className="w-full h-full object-cover" />
+                <SafeImage src={STUDIO_IMAGES.serviceWorkshop} alt="E-VEHICLES Workshop" className="w-full h-full object-cover" />
               </div>
               <div className="p-4 rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] space-y-2">
                 <h2 className="font-display text-sm font-bold">Recent workshop jobs</h2>
@@ -801,16 +782,15 @@ export function CustomerWebsite() {
           <section className="max-w-6xl mx-auto px-6 md:px-10 py-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="font-display text-2xl font-bold">Orders & feedback</h1>
-                <p className="text-xs text-[var(--ch-text-muted)]">Real-time orders from Online Web, Mobile App, and in-store Branch POS</p>
+                <h1 className="font-display text-2xl font-bold">
+                  {language === 'ta' ? 'என் ஆர்டர்கள்' : 'My Orders'}
+                </h1>
+                <p className="text-xs text-[var(--ch-text-muted)]">
+                  {language === 'ta'
+                    ? 'ஒவ்வொரு ஆர்டரின் View Order-ஐ கிளிக் செய்து டிராக்கிங், வாரண்டி மற்றும் டெலிவரிக்குப் பின் ரேட்டிங் வழங்கலாம்.'
+                    : 'Click View Order on any order for full tracking, warranty & price summary. Rating unlocks after delivery.'}
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => { setRevTargetProd(null); setRevModalOpen(true); }}
-                className="px-4 py-2 rounded-lg bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <MessageSquarePlus className="w-3.5 h-3.5" /> Submit Feedback
-              </button>
             </div>
             <div className="rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] overflow-x-auto">
               <table className="w-full text-xs">
@@ -821,18 +801,57 @@ export function CustomerWebsite() {
                     <th className="text-left px-3 py-3 font-semibold">Branch</th>
                     <th className="text-left px-3 py-3 font-semibold">Channel</th>
                     <th className="text-left px-3 py-3 font-semibold">Status</th>
-                    <th className="text-right px-4 py-3 font-semibold">Total</th>
+                    <th className="text-left px-3 py-3 font-semibold">Rating</th>
+                    <th className="text-right px-3 py-3 font-semibold">Total</th>
+                    <th className="text-right px-4 py-3 font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--ch-border)]">
                   {orders.map((o) => (
-                    <tr key={o.id}>
+                    <tr key={o.id} className="hover:bg-[var(--ch-surface-2)]/40">
                       <td className="px-4 py-3 font-mono-num font-bold">{o.id}</td>
-                      <td className="px-3 py-3">{o.items[0]?.title}</td>
+                      <td className="px-3 py-3">
+                        <p className="font-medium">{o.items[0]?.title}</p>
+                        {o.items.length > 1 && (
+                          <p className="text-[10px] text-[var(--ch-text-muted)]">+{o.items.length - 1} more item(s)</p>
+                        )}
+                      </td>
                       <td className="px-3 py-3 text-[var(--ch-text-muted)]">{o.branchName}</td>
                       <td className="px-3 py-3 text-[var(--ch-text-muted)]">{o.channel}</td>
-                      <td className="px-3 py-3 font-semibold text-[var(--ch-accent)]">{o.status}</td>
-                      <td className="px-4 py-3 text-right font-mono-num font-bold">{formatINR(o.total)}</td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            o.status === 'Delivered'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                          }`}
+                        >
+                          {o.status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        {o.orderRating ? (
+                          <span className="inline-flex items-center gap-1 font-mono-num font-bold text-amber-600 dark:text-amber-400">
+                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                            {o.orderRating}/5
+                          </span>
+                        ) : o.status === 'Delivered' ? (
+                          <span className="text-[10px] font-semibold text-[var(--ch-accent)]">Ready to rate</span>
+                        ) : (
+                          <span className="text-[10px] text-[var(--ch-text-muted)]">After delivery</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono-num font-bold">{formatINR(o.total)}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderId(o.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] hover:bg-[var(--ch-accent-hover)] text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View Order</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -867,7 +886,7 @@ export function CustomerWebsite() {
                   <p className="text-xs text-[var(--ch-text-muted)]">
                     {authMode === 'signin'
                       ? 'Sign in to manage EV orders, battery warranty, service & profile.'
-                      : 'Join VoltHub EV for faster checkout, battery warranty & service tracking.'}
+                      : 'Join E-VEHICLES for faster checkout, battery warranty & service tracking.'}
                   </p>
                 </div>
 
@@ -1074,7 +1093,7 @@ export function CustomerWebsite() {
                       <input value={profPhone} onChange={(e) => setProfPhone(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)] font-mono-num" />
                     </div>
                     <div>
-                      <label className="text-[var(--ch-text-muted)] font-medium block mb-1">Preferred VoltHub EV Hub</label>
+                      <label className="text-[var(--ch-text-muted)] font-medium block mb-1">Preferred E-VEHICLES Hub</label>
                       <select value={profBranchId} onChange={(e) => setProfBranchId(e.target.value)} className="w-full h-10 px-3 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)]">
                         {branches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.city})</option>)}
                       </select>
@@ -1116,12 +1135,7 @@ export function CustomerWebsite() {
         )}
       </main>
 
-      <footer className="border-t border-[var(--ch-border)] bg-[var(--ch-surface)] px-6 md:px-10 py-5 mt-8">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ch-text-muted)]">
-          <span className="font-display font-bold text-[var(--ch-text)]">{STORE_NAME} · 5 EV Experience Hubs across South India</span>
-          <span>Two, Three &amp; Four Wheelers · Commercial, Passenger &amp; Special Purpose EVs · Full Warranty</span>
-        </div>
-      </footer>
+      <CompanyFooter className="mt-8" />
 
       {/* Product Detail Modal with Full EV Specs & Warranty */}
       {selectedProduct && (
@@ -1161,16 +1175,6 @@ export function CustomerWebsite() {
                   >
                     Add to Bag · {formatINR(getFinalPrice(selectedProduct.price, selectedProduct.discountPercent))}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRevTargetProd(selectedProduct);
-                      setRevModalOpen(true);
-                    }}
-                    className="h-11 px-4 rounded-lg border border-[var(--ch-border)] text-xs font-semibold cursor-pointer"
-                  >
-                    Rate &amp; Review
-                  </button>
                 </div>
               </div>
               <div className="lg:col-span-7 space-y-3">
@@ -1194,29 +1198,16 @@ export function CustomerWebsite() {
         </div>
       )}
 
-      {/* Write Review Modal */}
-      {revModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setRevModalOpen(false)}>
-          <form onSubmit={handleSubmitReview} className="w-full max-w-md rounded-2xl border border-[var(--ch-border)] bg-[var(--ch-surface)] p-5 space-y-3.5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">Write a review</h3>
-              <button type="button" onClick={() => setRevModalOpen(false)} className="p-1 cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-            <p className="text-xs text-[var(--ch-text-muted)]">{revTargetProd ? revTargetProd.title : 'VoltHub EV Showroom & Service'}</p>
-            <div className="flex items-center gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" onClick={() => setRevRating(n)} className="cursor-pointer">
-                  <Star className={`w-6 h-6 ${n <= revRating ? 'text-amber-500 fill-amber-500' : 'text-[var(--ch-border)]'}`} />
-                </button>
-              ))}
-            </div>
-            <input value={revTitle} onChange={(e) => setRevTitle(e.target.value)} placeholder="Short headline *" required className="w-full h-10 px-3 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)] text-xs" />
-            <textarea value={revComment} onChange={(e) => setRevComment(e.target.value)} placeholder="Share your experience with the EV, range, warranty, or service..." required rows={3} className="w-full p-3 rounded-lg border border-[var(--ch-border)] bg-[var(--ch-canvas)] text-xs" />
-            <button type="submit" className="w-full h-10 rounded-lg bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-xs font-bold cursor-pointer">
-              Publish Review
-            </button>
-          </form>
-        </div>
+      {/* Order Detail Modal (View Order + Delivery-Gated Rating) */}
+      {selectedOrder && (
+        <OrderDetailModal
+          order={selectedOrder}
+          products={products}
+          language={language}
+          mode="desktop"
+          onClose={() => setSelectedOrderId(null)}
+          onSubmitOrderReview={addOrderReview}
+        />
       )}
 
       {/* Comparison Modal */}
